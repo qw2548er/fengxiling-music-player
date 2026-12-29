@@ -37,10 +37,10 @@ python3 all_in_one.py
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `FXL_HOST` | `127.0.0.1` | 改成 `0.0.0.0` 可让局域网访问（危险接口仍需 token） |
-| `FXL_TOKEN` | 启动时随机生成 | 终端 / DSH 等可执行命令的接口所需口令，启动日志会打印出来 |
+| `FXL_TOKEN` | 启动时随机生成 | 终端等可执行命令的接口所需口令，启动日志会打印出来 |
 
-> 默认只绑定本机。局域网访问时，能执行命令的接口（`/api/terminal/*`、`/api/dsh/run`、
-> `/api/dsh/deploy_step`、`/api/video/test_source`）必须带 `?token=xxx` 或请求头
+> 默认只绑定本机。局域网访问时，能执行命令的接口（`/api/terminal/*`、
+> `/api/video/test_source`）必须带 `?token=xxx` 或请求头
 > `X-Auth-Token: xxx`，否则返回 403。
 
 ## 目录结构
@@ -66,9 +66,10 @@ fengxiling-music-player/
 └── 修补说明_观看记录.md     # 观看记录同名函数互相覆盖的修复说明
 ```
 
-> DSH 源码（`.nomedia/dsh-src/`）不属于本项目，未随仓库分发。
-> 目录里「DSH 控制台」的源码浏览/演示任务需要你自行把 DSH 源码放到 `.nomedia/dsh-src/` 才能用；
-> AI 对话等功能使用设置页里配置的模型 API（DeepSeek / 豆包等），不依赖 DSH 源码。
+> **AI 工作台**：对话 / 图片生成 / 记忆库 / 设置 / 终端。
+> 对话与生图使用设置页里配置的模型 API（DeepSeek / 豆包 / OpenClaw / 自定义），
+> 不依赖任何外部源码目录；终端功能对应 `/api/terminal/*`。
+> DSH 相关的源码浏览 / 演示任务 / 一键部署页已移除，仓库不包含 DSH 源码。
 
 ## 功能模块
 
