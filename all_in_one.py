@@ -230,11 +230,14 @@ body{height:100vh;height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:tr
 #fxl-vc-fab{bottom:calc(84px + var(--safe-bottom))!important;}
 .playlist-toggle-btn{bottom:calc(80px + var(--safe-bottom))!important;}
 
-/* ============ 移动端 / 竖屏适配 ============ */
-@media (max-width: 900px){
+/* 顶部导航：窄屏横向滚动，避免文字被压成竖排 */
+@media (max-width: 1020px){
   .tabs{overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:2px;}
   .tabs::-webkit-scrollbar{display:none;}
   .tab{flex:0 0 auto;white-space:nowrap;}
+}
+/* ============ 移动端 / 竖屏适配 ============ */
+@media (max-width: 760px){
   .page{padding-left:calc(8px + var(--safe-left));padding-right:calc(8px + var(--safe-right));padding-bottom:calc(78px + var(--safe-bottom));}
   .row{padding:8px;gap:10px;}
 
