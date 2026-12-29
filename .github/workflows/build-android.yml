@@ -1,0 +1,50 @@
+name: Build embedded Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+
+      - name: Stage APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/fengxiling-player-3.1.9-embedded.apk"
+          ls -lh out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fengxiling-embedded-apk
+          path: out/fengxiling-player-3.1.9-embedded.apk
+
+      - name: Publish APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v3.1.9 >/dev/null 2>&1 || gh release create v3.1.9 --title "枫溪铃音乐播放器 V3.1.9" --notes "枫溪铃音乐播放器 V3.1.9"
+          gh release upload v3.1.9 "out/fengxiling-player-3.1.9-embedded.apk" --clobber

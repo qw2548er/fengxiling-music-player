@@ -88,6 +88,20 @@ fengxiling-music-player/
 
 ## Android 壳（可选）
 
+### 内置 Python 一体版（推荐，装完即用）
+
+`android/` 是内置 Chaquopy（CPython 3.12）的完整 APK 工程：
+
+- 把 `all_in_one.py`、`voice_system_inject.py`、`.nomedia/`、`lib/` 打成
+  `android/app/src/main/assets/player_bundle.zip` 随 APK 分发
+- 首次启动解压到应用私有目录，自动启动本地服务 `127.0.0.1:8000`，WebView 加载页面
+- 不再需要 Termux；申请「所有文件访问」权限用于扫描
+  `/storage/emulated/0/Download/music-player/` 下的音乐/视频（以及系统 `Music`/`Movies` 等目录）
+- 由 GitHub Actions 云端构建：`.github/workflows/build-android.yml`，
+  产物上传到 Release：`fengxiling-player-3.1.9-embedded.apk`
+
+### 旧版 WebView 壳
+
 `android-shell/枫溪铃音乐播放器_3.1.0.apk` 是一个 WebView 壳：
 
 - 安装后打开，会加载 `http://localhost:8000/index.html`（地址可在连接页修改）
