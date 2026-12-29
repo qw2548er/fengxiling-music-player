@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-枫溪铃音乐播放器 V3.1.9 修复版 第一代
+枫溪铃音乐播放器 V3.2.0 UI 适配版
 完整保留3.0.0-3.0.6所有功能 + AI独立页面 + 三大模型API + 记忆 + 代码编辑器
 新增：自定义背景、背景模糊、背景遮罩、卡片光晕、光晕透明度、主题重置、代码文件上传、AI代码生成与修改
-V3.1.9：修复观看记录接口结构、补齐收藏页渲染函数、缓存限速、清理打包残留
+V3.2.0：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
 """
 import os, sys, subprocess, webbrowser, json, mimetypes, time, hashlib, base64, re
 from urllib.parse import unquote
@@ -81,12 +81,12 @@ class _LimitedReader:
         except Exception:
             pass
 
-# ====================== 全局配置 V3.1.9 ======================
+# ====================== 全局配置 V3.2.0 ======================
 CONFIG = {
     "SERVER_PORT": 8000,
     "HTML_FILE": "index.html",
-    "TITLE": "枫溪铃音乐播放器 V3.1.9 修复版 第一代",
-    "VERSION": "3.1.9",
+    "TITLE": "枫溪铃音乐播放器 V3.2.0 UI 适配版",
+    "VERSION": "3.2.0",
     "MUSIC_DIRS": ["./music", "./MP3", "./FLAC", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Music"), os.path.expanduser("~/Downloads")],
     "VIDEO_DIRS": ["./videos", "./MP4", "./movies", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Videos"), os.path.expanduser("~/Downloads")],
     "SUPPORT_AUDIO": (".mp3",".flac",".wav",".ogg",".m4a",".aac",".wma",".ape",".aiff",".alac",".opus",".dsf",".dff"),
@@ -161,6 +161,200 @@ def scan_media(dirs, fmts, net_list):
     print(f"[扫描] 完成！本地音乐：{lc} 首，网络音乐：{nc} 首，共 {lc+nc} 首")
     return local, titles
 
+
+# ====================== APK / 移动端 UI 适配层 ======================
+_FXL_MOBILE_CSS = """<style id="fxl-apk-ui">
+:root{
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html,body{max-width:100%;}
+body{height:100vh;height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent;}
+
+/* 顶部导航：全面屏 + 现代胶囊样式 */
+.tabs{
+  background:rgba(16,14,32,.78);
+  backdrop-filter:blur(20px) saturate(170%);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+  border-bottom:1px solid rgba(255,255,255,.08);
+  padding-top:var(--safe-top);
+  padding-left:var(--safe-left);
+  padding-right:var(--safe-right);
+  box-shadow:0 6px 24px rgba(0,0,0,.22);
+}
+.tab{
+  position:relative;border-bottom:none!important;border-radius:12px;margin:6px 3px;
+  min-height:44px;padding:8px 12px;font-size:13.5px;font-weight:600;
+  color:rgba(255,255,255,.72);gap:6px;transition:background .2s,color .2s,transform .15s;
+}
+.tab i{font-size:13px;opacity:.9;}
+.tab:hover{color:#fff;background:rgba(255,255,255,.08);}
+.tab.on{color:#fff;background:linear-gradient(135deg,var(--accent),rgba(168,85,247,.65));box-shadow:0 4px 16px rgba(168,85,247,.35);}
+.tab.on i{opacity:1;}
+
+/* 页面安全区 */
+.page{
+  padding-left:var(--safe-left);
+  padding-right:var(--safe-right);
+  padding-bottom:calc(72px + var(--safe-bottom));
+  min-height:0;
+}
+#p-music>.row{min-height:0;}
+
+/* 底部播放条：毛玻璃 + 安全区 */
+.online-mini-player{
+  padding-left:var(--safe-left);
+  padding-right:var(--safe-right);
+  padding-bottom:var(--safe-bottom);
+  background:rgba(16,14,32,.86);
+  backdrop-filter:blur(22px) saturate(170%);
+  -webkit-backdrop-filter:blur(22px) saturate(170%);
+  border-top:1px solid rgba(255,255,255,.1);
+  box-shadow:0 -8px 28px rgba(0,0,0,.28);
+}
+.mini-player-content{padding:8px 14px;gap:10px;}
+.mini-cover{width:46px;height:46px;border-radius:11px;}
+.mini-title{font-size:13.5px;font-weight:600;}
+.mini-artist{font-size:11px;opacity:.7;}
+.mini-btn{width:38px;height:38px;}
+.mini-play-btn{width:42px;height:42px;}
+
+/* 通用控件观感 */
+.gbtn{border-radius:12px;transition:background .2s,border-color .2s,transform .15s;}
+.gbtn:active{transform:scale(.96);}
+.glass{border-radius:18px;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:4px;}
+#fxl-vc-fab{bottom:calc(84px + var(--safe-bottom))!important;}
+.playlist-toggle-btn{bottom:calc(80px + var(--safe-bottom))!important;}
+
+/* ============ 移动端 / 竖屏适配 ============ */
+@media (max-width: 900px){
+  .tabs{overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:2px;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{flex:0 0 auto;white-space:nowrap;}
+  .page{padding-left:calc(8px + var(--safe-left));padding-right:calc(8px + var(--safe-right));padding-bottom:calc(78px + var(--safe-bottom));}
+  .row{padding:8px;gap:10px;}
+
+  /* 音乐页：竖排，保留历史/专辑/均衡器（滚动查看） */
+  #p-music>.row{flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:10px;}
+  #p-music>.row>.col,
+  #p-music>.row>.side{width:100%!important;flex:none;overflow:visible;gap:10px;}
+  #p-music .side{display:flex!important;margin-top:0!important;}
+  #p-music .glass{padding:14px!important;border-radius:16px;}
+  #p-music .cover{width:140px!important;height:140px!important;font-size:48px;}
+  #p-music .main-controls{gap:8px!important;flex-wrap:wrap;justify-content:center;}
+  #p-music .main-controls .cbtn{width:52px;height:52px;}
+  #p-music .main-controls .gbtn{padding:8px 10px;}
+
+  /* 播放页 */
+  #p-play{height:auto!important;flex:1;min-height:0;}
+  #p-play>.row{flex-direction:column!important;height:auto!important;overflow-y:auto;padding:10px;gap:12px;}
+  #p-play>.row>.col{width:100%!important;flex:none!important;height:auto!important;}
+  #p-play #play-cover{width:180px!important;height:180px!important;font-size:56px!important;}
+  #p-play .glass{padding:18px!important;}
+
+  /* 在线视频：左侧导航改为顶部横向标签栏 */
+  .danmu-main{flex-direction:column;}
+  .danmu-sidebar{
+    width:100%;flex-direction:row;gap:4px;padding:6px 8px;overflow-x:auto;overflow-y:hidden;
+    border-right:none;border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .danmu-sidebar-item{flex:1;flex-direction:row;justify-content:center;gap:6px;padding:8px 6px;font-size:12px;border-radius:10px;white-space:nowrap;}
+  .danmu-sidebar-item i{font-size:15px;}
+  .danmu-content{padding:10px 12px calc(84px + var(--safe-bottom));}
+  .danmu-top-bar{padding:10px 12px;gap:6px;}
+  .online-top-bar{padding:10px 12px;}
+  .danmu-tab{padding:7px 12px;font-size:12.5px;}
+
+  /* AI 工作台 */
+  #p-harness>div:first-child{padding:6px 10px!important;gap:4px!important;}
+  #aiSubPage-chat{flex-direction:column;}
+  #aiSubPage-chat>div:first-child{width:100%!important;flex-direction:row!important;border-right:none!important;border-bottom:1px solid var(--border);}
+  #aiSubPage-chat>div:first-child > div{flex:1;}
+  .agi-chat-area{padding:10px!important;gap:8px;}
+  .agi-input-area{padding:8px 10px;gap:6px;}
+  .agi-input-area textarea{flex:1 1 100%;min-height:40px;}
+  #agiProviderSelect,#agiModelSelect{max-width:calc(50% - 60px)!important;flex:1;}
+  .agi-memory-layout{flex-direction:column;}
+  .agi-memory-tree{width:100%;max-height:120px;border-right:none;border-bottom:1px solid var(--border);}
+  #aiSubPage-settings{padding:12px!important;}
+  .agi-setting-row{flex-direction:column;align-items:stretch;gap:6px;}
+  .agi-setting-row .agi-setting-input{width:100%;}
+  .agi-setting-label{min-width:0;}
+
+  /* 经典 AI 助手 */
+  #aiSubPage-classic{overflow-y:auto;}
+  #aiSubPage-classic>.row{flex-direction:column;overflow-y:auto;}
+  #aiSubPage-classic>.row>*:first-child{width:100%!important;max-height:34vh;border-right:none!important;border-bottom:1px solid var(--border);}
+  #aichat{flex:1;min-height:40vh;}
+
+  /* 代码页 */
+  #p-code>.row{flex-direction:column;overflow-y:auto;}
+  #p-code>.row>*{width:100%!important;flex:none!important;}
+  #p-code .cm{min-height:240px;}
+  #p-code .out{height:160px;}
+
+  /* 设置页 */
+  #p-settings{padding:12px calc(12px + var(--safe-right)) calc(96px + var(--safe-bottom)) calc(12px + var(--safe-left))!important;gap:12px!important;}
+
+  /* 通用小屏 */
+  .online-search-wrapper{gap:8px;}
+  .online-top-bar .gbtn,.danmu-history-btn,.danmu-category-btn{font-size:12px;padding:7px 10px;}
+  .playlist-tabs{gap:4px;}
+  .playlist-tab{padding:8px 8px;font-size:12px;}
+  .song-item{padding:9px 8px;}
+  .cover{width:120px;height:120px;}
+}
+@media (max-width: 420px){
+  .tab{font-size:12.5px;padding:8px 10px;}
+  .page{padding-left:calc(6px + var(--safe-left));padding-right:calc(6px + var(--safe-right));}
+  #p-music>.row{padding:8px;}
+  .agi-btn{padding:7px 10px;font-size:12px;}
+}
+</style>"""
+
+_FXL_MOBILE_JS = """<script id="fxl-apk-ui-js">
+(function(){
+  function applyMobileClass(){
+    var w = window.innerWidth || document.documentElement.clientWidth || 0;
+    if(document.body){
+      document.body.classList.toggle('mobile-mode', w <= 900);
+    }
+  }
+  applyMobileClass();
+  window.addEventListener('resize', function(){ setTimeout(applyMobileClass, 60); });
+  window.addEventListener('orientationchange', function(){ setTimeout(applyMobileClass, 150); });
+
+  function scrollActiveTab(){
+    try{
+      var active = document.querySelector('.tabs .tab.on');
+      if(active && active.scrollIntoView){
+        active.scrollIntoView({block:'nearest', inline:'center', behavior:'smooth'});
+      }
+    }catch(e){}
+  }
+  document.addEventListener('click', function(e){
+    var tab = e.target && e.target.closest ? e.target.closest('.tabs .tab') : null;
+    if(tab) setTimeout(scrollActiveTab, 30);
+  }, true);
+  window.addEventListener('load', function(){ setTimeout(scrollActiveTab, 200); });
+
+  window.fxlSetSafeArea = function(t,l,r,b){
+    try{
+      var s = document.documentElement.style;
+      s.setProperty('--safe-top', t + 'px');
+      s.setProperty('--safe-left', l + 'px');
+      s.setProperty('--safe-right', r + 'px');
+      s.setProperty('--safe-bottom', b + 'px');
+    }catch(e){}
+  };
+})();
+</script>"""
+
+
 def generate_html(music_list, title_list, video_list, video_titles):
     mjs = json.dumps(music_list, ensure_ascii=False)
     tjs = json.dumps(title_list, ensure_ascii=False)
@@ -169,7 +363,7 @@ def generate_html(music_list, title_list, video_list, video_titles):
     cfg = json.dumps(CONFIG, ensure_ascii=False)
     
     html = f'''<!DOCTYPE html><html lang="zh-CN"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>{CONFIG["TITLE"]}</title>
 <script src="https://cdn.tailwindcss.com/3.3.3"></script>
 <script src="lib/hls.min.js"></script>
@@ -3463,8 +3657,6 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
   text-overflow: ellipsis;
   line-height: 1.4;
 }}
-ght: 500;
-}}
 
 .online-song-item .song-idx {{
   width: 24px;
@@ -4395,10 +4587,10 @@ ght: 500;
 }}
 
 /* -------- 宽大屏横屏（855dp加宽设备，>=860px，两栏并排） -------- */
-/* 【V3.1.9】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.0】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 窄横屏（普通手机/小平板，<=859px，降级两栏） -------- */
-/* 【V3.1.9】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.0】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 竖屏：全部设备维持原有逻辑，完全不动 -------- */
 @media (orientation: portrait) {{
@@ -4669,7 +4861,7 @@ ght: 500;
     right: -100%;
   }}
 }}
-/* ===== V3.1.9 卡片 / 设置页 视觉优化 ===== */
+/* ===== V3.2.0 卡片 / 设置页 视觉优化 ===== */
 .glass{{transition:border-color .25s ease, box-shadow .25s ease;}}
 .glass:hover{{border-color:rgba(226,175,107,.30);}}
 .page .glass:hover{{box-shadow:0 12px 30px rgba(0,0,0,.28);}}
@@ -4694,7 +4886,7 @@ ght: 500;
 #p-settings .settings-page-title h1{{font-size:1.6rem;letter-spacing:.5px;}}
 #p-settings .settings-page-title p{{font-size:13px;opacity:.5;}}
 
-/* ===== V3.1.9 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
+/* ===== V3.2.0 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
 #p-settings .vc-banner{{padding:14px 16px!important;}}
 #p-settings .vc-title{{font-size:15px!important;}}
 #p-settings .vc-badge{{padding:6px 10px!important;margin-top:6px!important;}}
@@ -4705,9 +4897,9 @@ ght: 500;
 #p-settings .vc-dl{{padding:5px 10px!important;font-size:11px!important;}}
 #p-settings .version-update-btn{{padding:10px!important;font-size:12px!important;}}
 
-/* 【V3.1.9】版本卡已改为悬浮气泡，横屏栅格移除 */
+/* 【V3.2.0】版本卡已改为悬浮气泡，横屏栅格移除 */
 
-/* ===== V3.1.9 版本中心：右下角小卡片按钮 + 气泡 ===== */
+/* ===== V3.2.0 版本中心：右下角小卡片按钮 + 气泡 ===== */
 #fxl-vc-fab{{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9000;width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:19px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .18s ease,box-shadow .18s ease,background .18s ease;}}
 #fxl-vc-fab:hover{{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42);}}
 #fxl-vc-fab:active{{transform:scale(.95);}}
@@ -4749,7 +4941,7 @@ ght: 500;
 <div class="col">
 <div class="glass" style="padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px">
 <div class="cover" id="cover"><i class="fa-solid fa-music"></i></div>
-<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.1.9</div>
+<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.0</div>
 <div style="color:var(--accent)" id="martist">个性定制版 第一代</div>
 <div class="lyric" id="lyric"><div id="ltext">—— 选择音乐播放 ——</div></div>
 <div class="prog" id="pbar"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"></div></div>
@@ -6428,7 +6620,7 @@ ght: 500;
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center"><span>重置外观</span><button class="gbtn" id="resettheme" style="font-size:12px">🔄 重置</button></div></div></div>
 
-<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.1.9 · 个性定制版 第一代</div>
+<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.0 · UI 适配版</div>
 </div></div>
 
 <!-- 版本中心：右下角悬浮小卡片按钮 + 气泡 -->
@@ -6438,7 +6630,7 @@ ght: 500;
 <div id="fxl-vc-bubble" role="dialog" aria-label="版本管理中心">
   <div class="fxl-vc-bubble-head">
     <span><i class="fa-solid fa-cloud-arrow-down"></i> 版本管理中心</span>
-    <span class="fxl-vc-bubble-ver">V3.1.9</span>
+    <span class="fxl-vc-bubble-ver">V3.2.0</span>
     <button type="button" class="fxl-vc-bubble-close" aria-label="关闭" onclick="closeVersionBubble(event)">✕</button>
   </div>
   <div class="fxl-vc-bubble-body">
@@ -6460,7 +6652,7 @@ ght: 500;
       </div>
       <div class="vc-badge" style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:inline-block;margin-top:8px">
         <span style="font-size:13px;color:white">当前版本：</span>
-        <span style="font-size:15px;font-weight:700;color:white">V3.1.9 第一代</span>
+        <span style="font-size:15px;font-weight:700;color:white">V3.2.0 UI 适配版</span>
       </div>
     </div>
   </div>
@@ -6496,11 +6688,11 @@ ght: 500;
     
     <!-- 历史版本列表 -->
     <div style="display:flex;flex-direction:column;gap:10px">
-      <!-- V3.1.9 -->
+      <!-- V3.2.0 -->
       <div class="vc-item" style="background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(74,158,255,0.3)">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:14px;font-weight:600">V3.1.9 第一代</span>
+            <span style="font-size:14px;font-weight:600">V3.2.0 UI 适配版</span>
             <span style="background:rgba(74,158,255,0.2);color:#4a9eff;font-size:10px;padding:2px 8px;border-radius:10px">当前</span>
           </div>
           <div style="font-size:11px;opacity:.6">在线影视版 · 搜索/播放/选集</div>
@@ -6587,7 +6779,7 @@ document.addEventListener('click', function(e){{
   if(f) f.classList.remove('on');
 }}, true);
 document.addEventListener('keydown', function(e){{ if(e.key==='Escape') closeVersionBubble(); }});
-// 【V3.1.9】版本按钮与气泡只在设置页出现，不污染其它页面
+// 【V3.2.0】版本按钮与气泡只在设置页出现，不污染其它页面
 function syncVersionFab(){{
   var s=document.getElementById('p-settings');
   var show=!!(s && s.classList.contains('on'));
@@ -6944,7 +7136,7 @@ function syncVersionFab(){{
     </div>
   </div>
   <div class="dev-rules-panel-footer">
-    枫溪铃 V3.1.9 · 第一代
+    枫溪铃 V3.2.0 · UI 适配版
   </div>
 </div>
 <script>
@@ -7726,7 +7918,7 @@ function nav(u){{if(!u.startsWith('http'))u='https://'+u;$('biframe').src=u;$('b
 // 切换经典版UI
 var _classicUIMode = false;
 function toggleClassicUI(){{
-  // 【V3.1.9】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
+  // 【V3.2.0】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
   goAiClassic();
   return;
 
@@ -7787,7 +7979,7 @@ function toggleClassicUI(){{
   }}
 }}
 
-// 【V3.1.9】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
+// 【V3.2.0】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
 function goHarnessChat(){{
   document.querySelectorAll('.tab').forEach(function(x){{x.classList.remove('on');}});
   document.querySelectorAll('.page').forEach(function(x){{x.classList.remove('on');}});
@@ -7818,7 +8010,7 @@ function switchAiSubTab(tab){{
     btn.style.opacity = '1';
   }}
   // 页面切换
-  // 【V3.1.9】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
+  // 【V3.2.0】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
   var tabs = ['chat','image','memory','settings','terminal'];
   tabs.forEach(function(t){{
     var pg = document.getElementById('aiSubPage-'+t);
@@ -13560,7 +13752,15 @@ setTimeout(function(){ try{ AGI.init(); }catch(e){ console.warn('AGI init failed
         print("❌ 语音系统是核心功能，无法继续生成。请检查 voice_system_inject.py 是否存在。")
         import sys
         sys.exit(1)
-    
+
+    # ===== APK / 移动端 UI 适配层注入 =====
+    try:
+        html = html.replace('</head>', _FXL_MOBILE_CSS + '\n</head>')
+        html = html.replace('</body>', _FXL_MOBILE_JS + '\n</body>')
+        print("✅ 移动端 UI 适配层已注入")
+    except Exception as _ui_err:
+        print(f"⚠️ 移动端 UI 适配层注入失败: {_ui_err}")
+
     with open(CONFIG["HTML_FILE"], 'w', encoding='utf-8') as f:
         f.write(html)
     print(f"✅ 已生成 {CONFIG['HTML_FILE']} ({len(html)} 字符)")

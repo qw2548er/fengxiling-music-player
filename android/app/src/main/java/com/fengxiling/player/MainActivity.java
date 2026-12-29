@@ -6,6 +6,11 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -41,7 +46,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.1.9-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.0-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -51,11 +56,15 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private volatile boolean bootStarted = false;
     private boolean askedAllFiles = false;
+    private int safeTop = 0, safeLeft = 0, safeRight = 0, safeBottom = 0;
+    private boolean pageLoaded = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setupEdgeToEdge();
         buildUi();
+        installInsetsListener();
         requestRuntimePermissions();
 
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
@@ -74,10 +83,10 @@ public class MainActivity extends Activity {
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(Color.parseColor("#0f0f1e"));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.BLACK);
+        webView.setBackgroundColor(Color.parseColor("#0f0f1e"));
         webView.setVisibility(View.GONE);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -104,9 +113,14 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.0");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -126,6 +140,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                applySafeAreaCss();
                 statusView.setVisibility(View.GONE);
                 webView.setVisibility(View.VISIBLE);
             }
@@ -167,6 +183,83 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 return true;
+            }
+        });
+    }
+
+    private void setupEdgeToEdge() {
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+        } else {
+            w.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) {
+            w.setStatusBarContrastEnforced(false);
+            w.setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = w.getAttributes();
+            if (Build.VERSION.SDK_INT >= 30) {
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else {
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            w.setAttributes(lp);
+        }
+        w.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0f0f1e")));
+    }
+
+    private void installInsetsListener() {
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, left, right, bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets i = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                top = i.top;
+                left = i.left;
+                right = i.right;
+                bottom = i.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                left = insets.getSystemWindowInsetLeft();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                    top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+                    left = Math.max(left, insets.getDisplayCutout().getSafeInsetLeft());
+                    right = Math.max(right, insets.getDisplayCutout().getSafeInsetRight());
+                    bottom = Math.max(bottom, insets.getDisplayCutout().getSafeInsetBottom());
+                }
+            }
+            float density = getResources().getDisplayMetrics().density;
+            if (density <= 0) density = 1f;
+            safeTop = Math.round(top / density);
+            safeLeft = Math.round(left / density);
+            safeRight = Math.round(right / density);
+            safeBottom = Math.round(bottom / density);
+            applySafeAreaCss();
+            return insets;
+        });
+        getWindow().getDecorView().requestApplyInsets();
+    }
+
+    private void applySafeAreaCss() {
+        if (webView == null || !pageLoaded) return;
+        final String js = "window.fxlSetSafeArea&&window.fxlSetSafeArea("
+                + safeTop + "," + safeLeft + "," + safeRight + "," + safeBottom + ");";
+        webView.post(() -> {
+            try {
+                webView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {
             }
         });
     }

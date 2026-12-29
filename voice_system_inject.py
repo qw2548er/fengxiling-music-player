@@ -89,7 +89,7 @@ voice_system_css = """<style>
 .vl-preview-btn{background:var(--accent);color:#fff;border:none;padding:5px 14px;border-radius:20px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .2s}
 .vl-preview-btn:hover{opacity:.85;transform:scale(1.05)}
 .vl-preview-btn.playing{background:#ef4444;animation:vlPulse 1s ease-in-out infinite}
-/* V3.1.9 语音库：搜索 / 筛选 / 收藏 */
+/* V3.2.0 语音库：搜索 / 筛选 / 收藏 */
 .vl-toolbar{display:flex;flex-direction:column;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
 .vl-search-box{display:flex;align-items:center;gap:8px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 12px}
 .vl-search-box i{opacity:.5;font-size:13px}
@@ -145,7 +145,7 @@ voice_system_css = """<style>
 .vl-record-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(199,146,234,.4)}
 .vl-record-btn.recording{background:linear-gradient(135deg,#ef4444,#dc2626);animation:vlRecPulse 1s ease-in-out infinite}
 .vl-record-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-/* V3.1.9 我的音色（一次性采样） */
+/* V3.2.0 我的音色（一次性采样） */
 .vl-clone-box{background:var(--input);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .vl-clone-hint{font-size:12px;opacity:.68;line-height:1.7}
 .vl-clone-hint b{color:var(--accent)}
