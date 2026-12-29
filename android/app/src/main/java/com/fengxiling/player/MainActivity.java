@@ -222,14 +222,20 @@ public class MainActivity extends Activity {
     private void startBoot() {
         if (bootStarted) return;
         bootStarted = true;
+        try {
+            if (!Python.isStarted()) {
+                Python.start(new AndroidPlatform(getApplicationContext()));
+            }
+        } catch (Throwable t) {
+            android.util.Log.e("Fengxiling", "Python.start failed", t);
+            setStatusOnUi("Python 运行时启动失败：\n" + t);
+            return;
+        }
         new Thread(() -> {
             try {
                 setStatusOnUi("正在解压内置播放器文件…");
                 File playerDir = extractBundle();
-                setStatusOnUi("正在启动本地 Python 引擎…");
-                if (!Python.isStarted()) {
-                    Python.start(new AndroidPlatform(getApplicationContext()));
-                }
+                setStatusOnUi("正在启动本地引擎…");
                 Python.getInstance().getModule("android_boot")
                         .callAttr("boot", playerDir.getAbsolutePath());
                 setStatusOnUi("正在等待本地服务就绪…");
