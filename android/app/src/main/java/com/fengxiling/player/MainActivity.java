@@ -47,7 +47,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.1-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.2-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.1");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.2");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -254,9 +254,8 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets i = insets.getInsets(
                         WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
-                // 状态栏已隐藏：顶部只保留屏幕挖孔的安全距离，不再给状态栏留空
-                top = cut.top;
+                // 状态栏已隐藏：顶部不再留空，内容直接顶到屏幕上边缘
+                top = 0;
                 left = i.left;
                 right = i.right;
                 bottom = i.bottom;
