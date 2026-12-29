@@ -47,7 +47,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.2-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.3-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
         buildUi();
         installInsetsListener();
         hideStatusBar();
+        startKeepAlive();
         requestRuntimePermissions();
 
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
@@ -122,7 +123,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.2");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.3");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -187,6 +188,19 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+    }
+
+    private void startKeepAlive() {
+        try {
+            Intent i = new Intent(this, KeepAliveService.class);
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(i);
+            } else {
+                startService(i);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("Fengxiling", "start keepalive failed", e);
+        }
     }
 
     private void hideStatusBar() {
@@ -333,6 +347,9 @@ public class MainActivity extends Activity {
             perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
         }
         perms.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
         List<String> need = new ArrayList<>();
         for (String p : perms) {
             if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {

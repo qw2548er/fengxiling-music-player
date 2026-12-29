@@ -37,18 +37,18 @@ jobs:
       - name: Stage APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/fengxiling-player-3.2.2-embedded.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/fengxiling-player-3.2.3-embedded.apk"
           ls -lh out/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: fengxiling-embedded-apk
-          path: out/fengxiling-player-3.2.2-embedded.apk
+          path: out/fengxiling-player-3.2.3-embedded.apk
 
       - name: Publish APK to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v3.2.2 >/dev/null 2>&1 || gh release create v3.2.2 --title "枫溪铃音乐播放器 V3.2.2" --notes "枫溪铃音乐播放器 V3.2.2"
-          gh release upload v3.2.2 "out/fengxiling-player-3.2.2-embedded.apk" --clobber
+          gh release view v3.2.3 >/dev/null 2>&1 || gh release create v3.2.3 --title "枫溪铃音乐播放器 V3.2.3" --notes "枫溪铃音乐播放器 V3.2.3"
+          gh release upload v3.2.3 "out/fengxiling-player-3.2.3-embedded.apk" --clobber

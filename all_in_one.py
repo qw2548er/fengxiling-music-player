@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-枫溪铃音乐播放器 V3.2.2 竖屏适配版
+枫溪铃音乐播放器 V3.2.3 在线音乐版
 完整保留3.0.0-3.0.6所有功能 + AI独立页面 + 三大模型API + 记忆 + 代码编辑器
 新增：自定义背景、背景模糊、背景遮罩、卡片光晕、光晕透明度、主题重置、代码文件上传、AI代码生成与修改
-V3.2.2：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
+V3.2.3：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
 """
 import os, sys, subprocess, webbrowser, json, mimetypes, time, hashlib, base64, re
 from urllib.parse import unquote
@@ -81,12 +81,12 @@ class _LimitedReader:
         except Exception:
             pass
 
-# ====================== 全局配置 V3.2.2 ======================
+# ====================== 全局配置 V3.2.3 ======================
 CONFIG = {
     "SERVER_PORT": 8000,
     "HTML_FILE": "index.html",
-    "TITLE": "枫溪铃音乐播放器 V3.2.2 竖屏适配版",
-    "VERSION": "3.2.2",
+    "TITLE": "枫溪铃音乐播放器 V3.2.3 在线音乐版",
+    "VERSION": "3.2.3",
     "MUSIC_DIRS": ["./music", "./MP3", "./FLAC", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Music"), os.path.expanduser("~/Downloads")],
     "VIDEO_DIRS": ["./videos", "./MP4", "./movies", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Videos"), os.path.expanduser("~/Downloads")],
     "SUPPORT_AUDIO": (".mp3",".flac",".wav",".ogg",".m4a",".aac",".wma",".ape",".aiff",".alac",".opus",".dsf",".dff"),
@@ -112,11 +112,7 @@ CONFIG = {
 # 危险接口鉴权 token：默认自动生成，可用环境变量 FXL_TOKEN 覆盖
 AUTH_TOKEN = os.environ.get('FXL_TOKEN') or secrets.token_urlsafe(18)
 
-NET_MUSIC = [
-    "https://freetestdata.com/wp-content/uploads/2021/09/Free_Test_Data_100KB_MP3.mp3||测试音频",
-    "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3||SoundHelix-1",
-    "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3||SoundHelix-2",
-]
+NET_MUSIC = []
 NET_VIDEO = [
     "https://sample-videos.com/video321/mp4/240/big_buck_bunny_240p_1mb.mp4||Big Buck Bunny",
 ]
@@ -4659,10 +4655,10 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 }}
 
 /* -------- 宽大屏横屏（855dp加宽设备，>=860px，两栏并排） -------- */
-/* 【V3.2.2】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.3】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 窄横屏（普通手机/小平板，<=859px，降级两栏） -------- */
-/* 【V3.2.2】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.3】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 竖屏：全部设备维持原有逻辑，完全不动 -------- */
 @media (orientation: portrait) {{
@@ -4933,7 +4929,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     right: -100%;
   }}
 }}
-/* ===== V3.2.2 卡片 / 设置页 视觉优化 ===== */
+/* ===== V3.2.3 卡片 / 设置页 视觉优化 ===== */
 .glass{{transition:border-color .25s ease, box-shadow .25s ease;}}
 .glass:hover{{border-color:rgba(226,175,107,.30);}}
 .page .glass:hover{{box-shadow:0 12px 30px rgba(0,0,0,.28);}}
@@ -4958,7 +4954,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .settings-page-title h1{{font-size:1.6rem;letter-spacing:.5px;}}
 #p-settings .settings-page-title p{{font-size:13px;opacity:.5;}}
 
-/* ===== V3.2.2 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
+/* ===== V3.2.3 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
 #p-settings .vc-banner{{padding:14px 16px!important;}}
 #p-settings .vc-title{{font-size:15px!important;}}
 #p-settings .vc-badge{{padding:6px 10px!important;margin-top:6px!important;}}
@@ -4969,9 +4965,9 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .vc-dl{{padding:5px 10px!important;font-size:11px!important;}}
 #p-settings .version-update-btn{{padding:10px!important;font-size:12px!important;}}
 
-/* 【V3.2.2】版本卡已改为悬浮气泡，横屏栅格移除 */
+/* 【V3.2.3】版本卡已改为悬浮气泡，横屏栅格移除 */
 
-/* ===== V3.2.2 版本中心：右下角小卡片按钮 + 气泡 ===== */
+/* ===== V3.2.3 版本中心：右下角小卡片按钮 + 气泡 ===== */
 #fxl-vc-fab{{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9000;width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:19px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .18s ease,box-shadow .18s ease,background .18s ease;}}
 #fxl-vc-fab:hover{{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42);}}
 #fxl-vc-fab:active{{transform:scale(.95);}}
@@ -5013,7 +5009,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div class="col">
 <div class="glass" style="padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px">
 <div class="cover" id="cover"><i class="fa-solid fa-music"></i></div>
-<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.2</div>
+<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.3</div>
 <div style="color:var(--accent)" id="martist">个性定制版 第一代</div>
 <div class="lyric" id="lyric"><div id="ltext">—— 选择音乐播放 ——</div></div>
 <div class="prog" id="pbar"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"></div></div>
@@ -6692,7 +6688,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center"><span>重置外观</span><button class="gbtn" id="resettheme" style="font-size:12px">🔄 重置</button></div></div></div>
 
-<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.2 · 竖屏适配版</div>
+<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.3 · 在线音乐版</div>
 </div></div>
 
 <!-- 版本中心：右下角悬浮小卡片按钮 + 气泡 -->
@@ -6702,7 +6698,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div id="fxl-vc-bubble" role="dialog" aria-label="版本管理中心">
   <div class="fxl-vc-bubble-head">
     <span><i class="fa-solid fa-cloud-arrow-down"></i> 版本管理中心</span>
-    <span class="fxl-vc-bubble-ver">V3.2.2</span>
+    <span class="fxl-vc-bubble-ver">V3.2.3</span>
     <button type="button" class="fxl-vc-bubble-close" aria-label="关闭" onclick="closeVersionBubble(event)">✕</button>
   </div>
   <div class="fxl-vc-bubble-body">
@@ -6724,7 +6720,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
       </div>
       <div class="vc-badge" style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:inline-block;margin-top:8px">
         <span style="font-size:13px;color:white">当前版本：</span>
-        <span style="font-size:15px;font-weight:700;color:white">V3.2.2 竖屏适配版</span>
+        <span style="font-size:15px;font-weight:700;color:white">V3.2.3 在线音乐版</span>
       </div>
     </div>
   </div>
@@ -6760,11 +6756,11 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     
     <!-- 历史版本列表 -->
     <div style="display:flex;flex-direction:column;gap:10px">
-      <!-- V3.2.2 -->
+      <!-- V3.2.3 -->
       <div class="vc-item" style="background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(74,158,255,0.3)">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:14px;font-weight:600">V3.2.2 竖屏适配版</span>
+            <span style="font-size:14px;font-weight:600">V3.2.3 在线音乐版</span>
             <span style="background:rgba(74,158,255,0.2);color:#4a9eff;font-size:10px;padding:2px 8px;border-radius:10px">当前</span>
           </div>
           <div style="font-size:11px;opacity:.6">在线影视版 · 搜索/播放/选集</div>
@@ -6851,7 +6847,7 @@ document.addEventListener('click', function(e){{
   if(f) f.classList.remove('on');
 }}, true);
 document.addEventListener('keydown', function(e){{ if(e.key==='Escape') closeVersionBubble(); }});
-// 【V3.2.2】版本按钮与气泡只在设置页出现，不污染其它页面
+// 【V3.2.3】版本按钮与气泡只在设置页出现，不污染其它页面
 function syncVersionFab(){{
   var s=document.getElementById('p-settings');
   var show=!!(s && s.classList.contains('on'));
@@ -7208,7 +7204,7 @@ function syncVersionFab(){{
     </div>
   </div>
   <div class="dev-rules-panel-footer">
-    枫溪铃 V3.2.2 · 竖屏适配版
+    枫溪铃 V3.2.3 · 在线音乐版
   </div>
 </div>
 <script>
@@ -7498,7 +7494,7 @@ if(localStorage.theme && THEMES[localStorage.theme]){{
     }}
   }}, 100);
 }}
-$('ltext').textContent='—— 暂无歌词 ——';try{{var u=ML[S.ci].replace(/\.(mp3|flac|wav|ogg|m4a|aac)$/i,'.lrc');var r=await fetch(u,{{signal:AbortSignal.timeout(3000)}});if(r.ok){{var tx=await r.text();if(tx&&tx.length>10){{plr(tx);if(S.ly.length){{localStorage[ck]=tx;$('ltext').textContent='♪ 歌词已加载';return}}}}}}}}catch(e){{}};$('ltext').textContent='🔍 搜索歌词中...';try{{var s=TL[S.ci].replace(/\.(mp3|flac|wav|ogg|m4a|aac)$/i,'');var r=await fetch('/api/lyric?song='+encodeURIComponent(s),{{signal:AbortSignal.timeout(8000)}});if(r.ok){{var d=await r.json();if(d.lyric&&d.lyric.length>10){{plr(d.lyric);if(S.ly.length){{localStorage[ck]=d.lyric;$('ltext').textContent='♪ 歌词已加载';return}}}}}}}}catch(e){{console.log('在线歌词搜索失败:',e)}};$('ltext').textContent='—— 暂无歌词 ——'}}
+$('ltext').textContent='—— 暂无歌词 ——';if(ML[S.ci].indexOf('/api/')!==0&&!/^https?:/i.test(ML[S.ci]))try{{var u=ML[S.ci].replace(/\.(mp3|flac|wav|ogg|m4a|aac)$/i,'.lrc');var r=await fetch(u,{{signal:AbortSignal.timeout(3000)}});if(r.ok){{var tx=await r.text();if(tx&&tx.length>10){{plr(tx);if(S.ly.length){{localStorage[ck]=tx;$('ltext').textContent='♪ 歌词已加载';return}}}}}}}}catch(e){{}};$('ltext').textContent='🔍 搜索歌词中...';try{{var s=TL[S.ci].replace(/\.(mp3|flac|wav|ogg|m4a|aac)$/i,'');var r=await fetch('/api/lyric?song='+encodeURIComponent(s),{{signal:AbortSignal.timeout(8000)}});if(r.ok){{var d=await r.json();if(d.lyric&&d.lyric.length>10){{plr(d.lyric);if(S.ly.length){{localStorage[ck]=d.lyric;$('ltext').textContent='♪ 歌词已加载';return}}}}}}}}catch(e){{console.log('在线歌词搜索失败:',e)}};$('ltext').textContent='—— 暂无歌词 ——'}}
 
 function plr(t){{var ls=t.split(/\\r?\\n/),rg=/\[(\d{{2}}):(\d{{2}})(?:\.|:)(\d{{2,3}})?\]/,ly=[];ls.forEach(l=>{{var m=l.match(rg);if(m){{var tm=parseInt(m[1])*60+parseInt(m[2])+(m[3]?parseInt(m[3])/(m[3].length===2?100:1000):0),ct=l.replace(/\[[^\]]*\]/g,'').trim();if(ct)ly.push({{time:tm,content:ct}})}}}});ly.sort((a,b)=>a.time-b.time);S.ly=ly;updateFullLyric()}}
 function getCurLyric(){{if(!S.ly.length)return null;var cur=S.ly[0];for(var i=0;i<S.ly.length;i++){{if($('audio').currentTime>=S.ly[i].time)cur=S.ly[i];else break}}return cur}}
@@ -7990,7 +7986,7 @@ function nav(u){{if(!u.startsWith('http'))u='https://'+u;$('biframe').src=u;$('b
 // 切换经典版UI
 var _classicUIMode = false;
 function toggleClassicUI(){{
-  // 【V3.2.2】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
+  // 【V3.2.3】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
   goAiClassic();
   return;
 
@@ -8051,7 +8047,7 @@ function toggleClassicUI(){{
   }}
 }}
 
-// 【V3.2.2】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
+// 【V3.2.3】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
 function goHarnessChat(){{
   document.querySelectorAll('.tab').forEach(function(x){{x.classList.remove('on');}});
   document.querySelectorAll('.page').forEach(function(x){{x.classList.remove('on');}});
@@ -8082,7 +8078,7 @@ function switchAiSubTab(tab){{
     btn.style.opacity = '1';
   }}
   // 页面切换
-  // 【V3.2.2】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
+  // 【V3.2.3】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
   var tabs = ['chat','image','memory','settings','terminal'];
   tabs.forEach(function(t){{
     var pg = document.getElementById('aiSubPage-'+t);
@@ -14153,6 +14149,23 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self._feature_dispatch('GET'):
             return
+        if self.path.startswith('/api/netease/url'):
+            try:
+                from urllib.parse import urlparse, parse_qs
+                qs = parse_qs(urlparse(self.path).query)
+                song_id = (qs.get('id', [''])[0] or '').strip()
+                from features import netease_auth as _na
+                info = _na.resolve_url(feature_app, song_id)
+                if info.get('url'):
+                    self.send_response(302)
+                    self.send_header('Location', info['url'])
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                    return
+                self._send_json({'error': info.get('error', '无法获取播放地址')}, 404)
+            except Exception as e:
+                self._send_json({'error': str(e)}, 500)
+            return
         if self.path.startswith('/api/video_cache/seg') or self.path.startswith('/api/video_cache/media') or self.path.startswith('/api/video_cache/playlist'):
             _vc_media_serve(self)
             return
@@ -14311,10 +14324,18 @@ class Handler(SimpleHTTPRequestHandler):
             
             # 搜索歌曲，支持分页
             search_url = f"https://music.163.com/api/search/get/web?s={quote(keyword)}&type=1&limit={limit}&offset={offset}"
-            req = urllib.request.Request(search_url, headers={
+            _hdrs = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                 'Referer': 'https://music.163.com/'
-            })
+            }
+            try:
+                from features import netease_auth as _na
+                _ck = _na.get_cookie_header()
+                if _ck:
+                    _hdrs['Cookie'] = _ck
+            except Exception:
+                pass
+            req = urllib.request.Request(search_url, headers=_hdrs)
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
             
@@ -14329,7 +14350,7 @@ class Handler(SimpleHTTPRequestHandler):
                 artist = s['artists'][0]['name'] if s.get('artists') else '未知歌手'
                 album = s['album']['name'] if s.get('album') else '未知专辑'
                 duration = s.get('duration', 0) // 1000
-                play_url = f"https://music.163.com/song/media/outer/url?id={song_id}.mp3"
+                play_url = f"/api/netease/url?id={song_id}"
                 pic_url = s['album']['picUrl'] if s.get('album') and s['album'].get('picUrl') else ''
                 
                 # 权益/受限识别（学习自 NeriPlayer 的 source refusal 模型）：
