@@ -1,0 +1,676 @@
+<div class="page" id="p-online-video">
+  <!-- ===== 顶部搜索栏 ===== -->
+  <div class="danmu-top-bar">
+    <div class="danmu-search-wrapper">
+      <i class="fa-solid fa-magnifying-glass danmu-search-icon"></i>
+      <input type="text" id="ov-search" class="danmu-search-input" placeholder="搜索你想看的..." onclick="openSearchPage()" readonly>
+    </div>
+    <button class="danmu-history-btn" onclick="showVideoHistory()">
+      <i class="fa-regular fa-clock"></i> 历史
+    </button>
+    <button class="danmu-category-btn" onclick="showVideoFilter()">
+      <i class="fa-solid fa-layer-group"></i> 分类
+    </button>
+  </div>
+  
+  <!-- ===== 分类标签栏 ===== -->
+  <div class="danmu-category-tabs">
+    <div class="danmu-tab active" data-cat="recommend" onclick="switchVideoCategory('recommend')">推荐</div>
+    <div class="danmu-tab" data-cat="tv" onclick="switchVideoCategory('tv')">电视剧</div>
+    <div class="danmu-tab" data-cat="movie" onclick="switchVideoCategory('movie')">电影</div>
+    <div class="danmu-tab" data-cat="variety" onclick="switchVideoCategory('variety')">综艺</div>
+    <div class="danmu-tab" data-cat="anime" onclick="switchVideoCategory('anime')">动漫</div>
+    <div class="danmu-tab" data-cat="documentary" onclick="switchVideoCategory('documentary')">纪录片</div>
+  </div>
+  
+  <!-- ===== 主内容区 ===== -->
+  <div class="danmu-main">
+    <!-- 左侧导航 -->
+    <div class="danmu-sidebar">
+      <div class="danmu-sidebar-item active" onclick="navigateTo('home')">
+        <i class="fa-solid fa-house"></i>
+        <span>首页</span>
+      </div>
+      <div class="danmu-sidebar-item" onclick="navigateTo('tv')">
+        <i class="fa-solid fa-tv"></i>
+        <span>电视</span>
+      </div>
+      <div class="danmu-sidebar-item" onclick="navigateTo('short')">
+        <i class="fa-solid fa-play"></i>
+        <span>短剧</span>
+      </div>
+      <div class="danmu-sidebar-item" onclick="navigateTo('my')">
+        <i class="fa-solid fa-user"></i>
+        <span>我的</span>
+      </div>
+    </div>
+    
+    <!-- 右侧内容区 -->
+    <div class="danmu-content">
+      <!-- 继续观看条（推荐页顶部） -->
+      <div class="danmu-continue-strip" id="danmu-continue-strip" style="display:none">
+      </div>
+      
+      <!-- 推荐分类卡片（国产剧/综艺/美剧 三卡片） -->
+      <div class="danmu-recommend-cards" id="danmu-recommend-cards">
+      </div>
+      
+      <!-- 年度榜单 -->
+      <div class="danmu-year-banner" id="danmu-year-banner">
+      </div>
+      
+      <!-- 热门推荐（横向滑动区块） -->
+      <div class="danmu-hot-section">
+        <div class="danmu-section-header">
+          <span class="danmu-section-title">热门</span>
+          <span class="danmu-section-more" onclick="searchOnlineVideo('热门电影')">更多 ></span>
+        </div>
+        <div class="danmu-horizontal-grid" id="danmu-hot-grid">
+        </div>
+      </div>
+
+      <!-- 最新推荐 -->
+      <div class="danmu-hot-section">
+        <div class="danmu-section-header">
+          <span class="danmu-section-title">最新</span>
+          <span class="danmu-section-more" onclick="searchOnlineVideo('最新电影')">更多 ></span>
+        </div>
+        <div class="danmu-horizontal-grid" id="new-hot-grid">
+        </div>
+      </div>
+
+      <!-- 豆瓣高分 -->
+      <div class="danmu-hot-section">
+        <div class="danmu-section-header">
+          <span class="danmu-section-title">豆瓣高分</span>
+          <span class="danmu-section-more" onclick="searchOnlineVideo('豆瓣高分电影')">更多 ></span>
+        </div>
+        <div class="danmu-horizontal-grid" id="douban-hot-grid">
+        </div>
+      </div>
+
+      <!-- 华语 -->
+      <div class="danmu-hot-section">
+        <div class="danmu-section-header">
+          <span class="danmu-section-title">华语</span>
+          <span class="danmu-section-more" onclick="searchOnlineVideo('华语电影')">更多 ></span>
+        </div>
+        <div class="danmu-horizontal-grid" id="china-hot-grid">
+        </div>
+      </div>
+
+      <!-- 欧美 -->
+      <div class="danmu-hot-section">
+        <div class="danmu-section-header">
+          <span class="danmu-section-title">欧美</span>
+          <span class="danmu-section-more" onclick="searchOnlineVideo('欧美电影')">更多 ></span>
+        </div>
+        <div class="danmu-horizontal-grid" id="western-hot-grid">
+        </div>
+      </div>
+      
+      <!-- 视频分类网格（用于分类/搜索页面） -->
+      <div class="danmu-video-grid" id="danmu-video-grid" style="display:none">
+        <div id="ov-video-list" class="video-list">
+          <div style="text-align:center;padding:40px;color:var(--text-secondary);font-size:0.9rem">
+            <i class="fa-solid fa-film" style="font-size:2rem;margin-bottom:12px;opacity:0.5"></i><br>
+            点击分类加载视频列表
+          </div>
+        </div>
+      </div>
+      
+      <!-- 我的页面（视频源设置） -->
+      <div class="danmu-my-page" id="danmu-my-page" style="display:none">
+        <div class="glass video-source-card" style="display:flex;flex-direction:column;padding:0;overflow:hidden;background:rgba(255,255,255,0.05);border-radius:16px;margin-bottom:16px">
+          <h2 style="padding:20px 24px 16px 24px;flex-shrink:0;margin:0;font-size:18px"><i class="fa-solid fa-database"></i> 视频源设置</h2>
+          <div style="flex:1;overflow-y:auto;padding:0 24px 24px 24px;display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>超时时间（秒）</span>
+              <input type="range" min="2" max="15" value="5" id="videoTimeout" style="width:150px">
+              <span id="videoTimeoutV">5秒</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>并发请求数</span>
+              <input type="range" min="1" max="10" value="5" id="videoConcurrency" style="width:150px">
+              <span id="videoConcurrencyV">5个</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>每页显示数量</span>
+              <input type="range" min="10" max="50" value="20" id="videoPageSize" style="width:150px">
+              <span id="videoPageSizeV">20个</span>
+            </div>
+            
+            <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+              <h3 style="font-size:14px;margin-bottom:12px;opacity:.8">启用的视频源</h3>
+              <div id="videoSourcesList" style="display:flex;flex-direction:column;gap:8px">
+              </div>
+              <button class="gbtn" id="testVideoSources" style="margin-top:12px;font-size:12px">测试所有源</button>
+              <button class="gbtn" id="saveVideoSources" style="margin-top:8px;font-size:12px">保存设置</button>
+            </div>
+            
+            <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+              <h3 style="font-size:14px;margin-bottom:12px;opacity:.8"><i class="fa-solid fa-robot"></i> AI智能找源</h3>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                  <label style="font-size:12px;opacity:.7">DeepSeek API 密钥</label>
+                  <input type="password" id="deepseekApiKey" placeholder="输入你的DeepSeek API密钥" style="width:100%;margin-top:4px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(0,0,0,0.2);color:var(--text)">
+                </div>
+                <button class="gbtn" id="aiFindSources" style="font-size:12px">AI智能寻找可用源</button>
+                <div id="aiFindResult" style="font-size:12px;opacity:.7"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 电视剧页面 -->
+      <div class="danmu-tv-page" id="danmu-tv-page" style="display:none">
+        <div class="glass" style="padding:24px;background:rgba(255,255,255,0.05);border-radius:16px">
+          <h2 style="margin:0 0 16px 0;font-size:20px"><i class="fa-solid fa-tv"></i> 电视剧</h2>
+          <p style="opacity:0.7;margin:0">电视剧内容即将上线，敬请期待！</p>
+        </div>
+      </div>
+      
+      <!-- 短剧页面 -->
+      <div class="danmu-short-page" id="danmu-short-page" style="display:none">
+        <div class="glass" style="padding:24px;background:rgba(255,255,255,0.05);border-radius:16px">
+          <h2 style="margin:0 0 16px 0;font-size:20px"><i class="fa-solid fa-play"></i> 短剧</h2>
+          <p style="opacity:0.7;margin:0">短剧内容即将上线，敬请期待！</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 搜索页面弹窗 ===== -->
+  <div class="danmu-search-modal" id="danmu-search-modal" style="display:none">
+    <div class="danmu-search-container">
+      <div class="danmu-search-header">
+        <button class="danmu-back-btn" onclick="closeSearchPage()">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <div class="danmu-search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="danmu-search-input" placeholder="搜索电影、剧集、动漫或综艺" onkeypress="if(event.key==='Enter')doSearchFromModal()">
+        </div>
+      </div>
+      
+      <div class="danmu-search-content">
+        <div class="danmu-search-section">
+          <div class="danmu-search-section-header">
+            <span class="danmu-search-section-title">最近搜索</span>
+            <span class="danmu-search-clear" onclick="clearSearchHistory()">清空</span>
+          </div>
+          <div class="danmu-search-history" id="danmu-search-history">
+          </div>
+        </div>
+        
+        <div class="danmu-search-section">
+          <div class="danmu-search-section-header">
+            <span class="danmu-search-section-title">热门推荐</span>
+          </div>
+          <p class="danmu-search-subtitle">发现大家正在看的内容</p>
+          <div class="danmu-hot-list" id="danmu-hot-list">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 观看记录页面弹窗 ===== -->
+  <div class="danmu-history-modal" id="danmu-history-modal" style="display:none">
+    <div class="danmu-history-container">
+      <div class="danmu-history-header">
+        <button class="danmu-back-btn" onclick="closeHistoryPage()">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <span class="danmu-history-title">观看记录</span>
+        <div class="danmu-history-actions">
+          <button class="danmu-history-action-btn" onclick="clearAllHistory()">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+          <button class="danmu-history-action-btn" onclick="showWatchAnalysis()">
+            <i class="fa-solid fa-chart-column"></i>
+          </button>
+        </div>
+      </div>
+      
+      <div class="danmu-history-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" placeholder="搜索片名、年份、类型或剧集">
+      </div>
+      
+      <div class="danmu-history-content">
+        <div class="danmu-continue-watch" id="danmu-continue-watch">
+        </div>
+        
+        <div class="danmu-all-history">
+          <div class="danmu-all-history-header">
+            <span class="danmu-all-history-title">全部记录</span>
+            <span class="danmu-all-history-count" id="danmu-history-count">0 部</span>
+          </div>
+          <div class="danmu-history-list" id="danmu-history-list">
+          </div>
+        </div>
+        
+        <div class="danmu-privacy-tip">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>请放心，观看记录仅保存在本地，用于多端续播。最多保存 1000 条记录，超出后自动移除最早的观看记录</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 观影分析页面弹窗 ===== -->
+  <div class="danmu-analysis-modal" id="danmu-analysis-modal" style="display:none">
+    <div class="danmu-analysis-container">
+      <div class="danmu-analysis-header">
+        <button class="danmu-back-btn" onclick="closeAnalysisPage()">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <span class="danmu-analysis-title">观影分析</span>
+        <button class="danmu-analysis-info-btn">
+          <i class="fa-solid fa-circle-info"></i>
+        </button>
+      </div>
+      
+      <div class="danmu-analysis-content">
+        <div class="danmu-time-filter">
+          <div class="danmu-time-tab active" data-period="7" onclick="switchAnalysisPeriod(this)">近 7 天</div>
+          <div class="danmu-time-tab" data-period="30" onclick="switchAnalysisPeriod(this)">近 30 天</div>
+          <div class="danmu-time-tab" data-period="365" onclick="switchAnalysisPeriod(this)">近 12 个月</div>
+          <div class="danmu-time-tab" data-period="all" onclick="switchAnalysisPeriod(this)">全部</div>
+        </div>
+        
+        <div class="danmu-overview-card">
+          <div class="danmu-overview-icon">
+            <i class="fa-solid fa-chart-column"></i>
+          </div>
+          <div class="danmu-overview-content">
+            <div class="danmu-overview-title">你的最近观看概览</div>
+            <div class="danmu-overview-desc" id="danmu-overview-desc">近 7 天有 0 部作品的最近观看记录</div>
+          </div>
+          <div class="danmu-overview-question">
+            <i class="fa-regular fa-circle-question"></i>
+          </div>
+        </div>
+        
+        <div class="danmu-stats-grid">
+          <div class="danmu-stat-card">
+            <i class="fa-solid fa-film danmu-stat-icon"></i>
+            <div class="danmu-stat-number" id="danmu-stat-total">0</div>
+            <div class="danmu-stat-label">近期记录</div>
+          </div>
+          <div class="danmu-stat-card">
+            <i class="fa-solid fa-play danmu-stat-icon"></i>
+            <div class="danmu-stat-number" id="danmu-stat-continue">0</div>
+            <div class="danmu-stat-label">可继续</div>
+          </div>
+          <div class="danmu-stat-card">
+            <i class="fa-solid fa-check danmu-stat-icon"></i>
+            <div class="danmu-stat-number" id="danmu-stat-finished">0</div>
+            <div class="danmu-stat-label">播至片尾</div>
+          </div>
+          <div class="danmu-stat-card">
+            <i class="fa-solid fa-table-cells danmu-stat-icon"></i>
+            <div class="danmu-stat-number" id="danmu-stat-types">0</div>
+            <div class="danmu-stat-label">内容类型</div>
+          </div>
+        </div>
+        
+        <!-- 最近活动趋势 -->
+        <div class="danmu-trend-card">
+          <div class="danmu-trend-header">
+            <i class="fa-solid fa-chart-column"></i>
+            <span>最近活动趋势</span>
+          </div>
+          <div class="danmu-trend-desc">按每部作品最近一次观看时间统计，点击柱形查看作品</div>
+          <div class="danmu-trend-chart" id="danmu-trend-chart">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 清空确认弹窗 ===== -->
+  <div class="danmu-confirm-modal" id="danmu-confirm-modal" style="display:none">
+    <div class="danmu-confirm-box">
+      <div class="danmu-confirm-title">清空观看记录</div>
+      <div class="danmu-confirm-desc">将清空本机的观看记录，是否继续？</div>
+      <div class="danmu-confirm-buttons">
+        <button class="danmu-confirm-cancel" onclick="closeConfirmModal()">取消</button>
+        <button class="danmu-confirm-ok" onclick="confirmClearHistory()">清空</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 视频播放器弹窗 ===== -->
+  <div class="danmu-player-modal" id="danmu-player-modal" style="display:none">
+    <div class="danmu-player-container">
+      <div class="danmu-player-left">
+        <div class="danmu-player-header">
+          <button class="danmu-back-btn" onclick="closeVideoPlayer()">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <span id="danmu-current-episode">第1集</span>
+        </div>
+        <video id="ov-player" controls style="width:100%;height:100%;background:#000">
+          <source src="" type="video/mp4">
+          您的浏览器不支持视频播放
+        </video>
+      </div>
+      <div class="danmu-player-right">
+        <div class="danmu-player-info">
+          <h2 id="ov-title">欢迎使用在线影视</h2>
+          <div class="danmu-tags">
+            <span class="danmu-tag" id="ov-year">-</span>
+            <span class="danmu-tag" id="ov-region">-</span>
+            <span class="danmu-tag danmu-tag-green" id="ov-type">-</span>
+            <span class="danmu-tag danmu-tag-orange" id="ov-lang">-</span>
+            <span class="danmu-tag" id="ov-update">-</span>
+            <span class="danmu-tag danmu-tag-orange" id="ov-rating">豆瓣 0.0</span>
+            <span class="danmu-tag" id="ov-episodes">0集</span>
+          </div>
+        </div>
+        
+        <div class="danmu-player-section">
+          <div class="danmu-section-header">
+            <i class="fa-solid fa-play"></i>
+            <span>播放源</span>
+            <span class="danmu-source-count"></span>
+          </div>
+          <div class="danmu-source-grid">
+          </div>
+        </div>
+        
+        <div class="danmu-player-section">
+          <div class="danmu-section-header">
+            <i class="fa-solid fa-list"></i>
+            <span>选集</span>
+          </div>
+          <div class="danmu-episode-grid">
+          </div>
+        </div>
+        
+        <div class="danmu-player-section">
+          <div class="danmu-section-header">
+            <i class="fa-solid fa-file-lines"></i>
+            <span>剧情简介</span>
+          </div>
+          <p id="ov-desc" style="color:var(--text-secondary);font-size:0.9rem;line-height:1.6">
+            搜索或选择右侧分类，开始观看精彩视频内容
+          </p>
+        </div>
+        
+        <div class="danmu-player-section">
+          <div class="danmu-section-header">
+            <i class="fa-solid fa-users"></i>
+            <span>演员</span>
+            <span class="danmu-actor-count" id="ov-actor-count">0人</span>
+          </div>
+          <div class="danmu-actor-grid" id="ov-actors">
+          </div>
+        </div>
+        
+        <div class="danmu-player-section">
+          <div class="danmu-section-header">
+            <i class="fa-solid fa-image"></i>
+            <span>剧照</span>
+          </div>
+          <div class="danmu-screenshot-grid" id="ov-screenshots">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 分类筛选页 ===== -->
+  <div class="danmu-filter-page" id="danmu-filter-page" style="display:none">
+    <div class="danmu-filter-header">
+      <button class="danmu-back-btn" onclick="closeVideoFilter()">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+      <h2>分类筛选</h2>
+      <button class="danmu-search-btn" onclick="searchByFilter()">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+    </div>
+    <div class="danmu-filter-content">
+      <div class="danmu-filter-row">
+        <span class="danmu-filter-label">类型</span>
+        <div class="danmu-filter-tags">
+          <span class="danmu-filter-tag active">全部</span>
+          <span class="danmu-filter-tag">电影</span>
+          <span class="danmu-filter-tag">电视剧</span>
+          <span class="danmu-filter-tag">动漫</span>
+          <span class="danmu-filter-tag">综艺</span>
+          <span class="danmu-filter-tag">纪录片</span>
+          <span class="danmu-filter-tag">短片</span>
+        </div>
+      </div>
+      <div class="danmu-filter-row">
+        <span class="danmu-filter-label">题材</span>
+        <div class="danmu-filter-tags">
+          <span class="danmu-filter-tag active">全部</span>
+          <span class="danmu-filter-tag">剧情</span>
+          <span class="danmu-filter-tag">喜剧</span>
+          <span class="danmu-filter-tag">动作</span>
+          <span class="danmu-filter-tag">爱情</span>
+          <span class="danmu-filter-tag">科幻</span>
+          <span class="danmu-filter-tag">动画</span>
+          <span class="danmu-filter-tag">悬疑</span>
+          <span class="danmu-filter-tag">惊悚</span>
+          <span class="danmu-filter-tag">恐怖</span>
+          <span class="danmu-filter-tag">犯罪</span>
+          <span class="danmu-filter-tag">同性</span>
+          <span class="danmu-filter-tag">音乐</span>
+          <span class="danmu-filter-tag">歌舞</span>
+          <span class="danmu-filter-tag">传记</span>
+          <span class="danmu-filter-tag">历史</span>
+          <span class="danmu-filter-tag">战争</span>
+          <span class="danmu-filter-tag">西部</span>
+          <span class="danmu-filter-tag">奇幻</span>
+          <span class="danmu-filter-tag">冒险</span>
+          <span class="danmu-filter-tag">灾难</span>
+          <span class="danmu-filter-tag">武侠</span>
+        </div>
+      </div>
+      <div class="danmu-filter-row">
+        <span class="danmu-filter-label">地区</span>
+        <div class="danmu-filter-tags">
+          <span class="danmu-filter-tag active">全部</span>
+          <span class="danmu-filter-tag">中国大陆</span>
+          <span class="danmu-filter-tag">美国</span>
+          <span class="danmu-filter-tag">中国香港</span>
+          <span class="danmu-filter-tag">中国台湾</span>
+          <span class="danmu-filter-tag">英国</span>
+          <span class="danmu-filter-tag">日本</span>
+          <span class="danmu-filter-tag">泰国</span>
+          <span class="danmu-filter-tag">韩国</span>
+          <span class="danmu-filter-tag">法国</span>
+          <span class="danmu-filter-tag">德国</span>
+          <span class="danmu-filter-tag">西班牙</span>
+          <span class="danmu-filter-tag">加拿大</span>
+          <span class="danmu-filter-tag">意大利</span>
+          <span class="danmu-filter-tag">印度</span>
+          <span class="danmu-filter-tag">俄罗斯</span>
+          <span class="danmu-filter-tag">伊朗</span>
+          <span class="danmu-filter-tag">澳大利亚</span>
+          <span class="danmu-filter-tag">爱尔兰</span>
+          <span class="danmu-filter-tag">瑞典</span>
+          <span class="danmu-filter-tag">巴西</span>
+          <span class="danmu-filter-tag">丹麦</span>
+        </div>
+      </div>
+      <div class="danmu-filter-row">
+        <span class="danmu-filter-label">年份</span>
+        <div class="danmu-filter-tags">
+          <span class="danmu-filter-tag active">全部</span>
+          <span class="danmu-filter-tag">2026</span>
+          <span class="danmu-filter-tag">2025</span>
+          <span class="danmu-filter-tag">2024</span>
+          <span class="danmu-filter-tag">2023</span>
+          <span class="danmu-filter-tag">2022</span>
+          <span class="danmu-filter-tag">2021</span>
+          <span class="danmu-filter-tag">2020</span>
+          <span class="danmu-filter-tag">2015-2020</span>
+          <span class="danmu-filter-tag">2010-2015</span>
+          <span class="danmu-filter-tag">2000-2010</span>
+          <span class="danmu-filter-tag">1990-2000</span>
+          <span class="danmu-filter-tag">1949-1990</span>
+        </div>
+      </div>
+      <div class="danmu-filter-row">
+        <span class="danmu-filter-label">排序</span>
+        <div class="danmu-filter-tags">
+          <span class="danmu-filter-tag active">默认</span>
+          <span class="danmu-filter-tag">热度</span>
+          <span class="danmu-filter-tag">评分</span>
+          <span class="danmu-filter-tag">最新</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ===== 全屏播放页 ===== -->
+  <div class="danmu-fullscreen-player" id="danmu-fullscreen-player" style="display:none">
+    <div class="danmu-fullscreen-header">
+      <button class="danmu-back-btn" onclick="closeFullscreenPlayer()">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+      <span id="danmu-fullscreen-episode">第1集</span>
+      <div class="danmu-fullscreen-status">
+        <span>03:58</span>
+        <i class="fa-solid fa-battery-three-quarters"></i>
+        <span>33%</span>
+        <i class="fa-solid fa-globe"></i>
+        <i class="fa-solid fa-tv"></i>
+      </div>
+    </div>
+    <div class="danmu-fullscreen-content">
+      <video id="ov-fullscreen-player" controls style="width:100%;height:100%;background:#000">
+        <source src="" type="video/mp4">
+      </video>
+    </div>
+    <div class="danmu-fullscreen-controls">
+      <button class="danmu-control-btn" onclick="togglePlayPause()">
+        <i class="fa-solid fa-play"></i>
+      </button>
+      <button class="danmu-control-btn">
+        <i class="fa-solid fa-forward-step"></i>
+      </button>
+      <div class="danmu-progress-bar">
+        <div class="danmu-progress-current" style="width:30%"></div>
+      </div>
+      <span class="danmu-time">02:09 / 46:52</span>
+      <button class="danmu-control-btn" onclick="showEpisodeMenu()">
+        <i class="fa-solid fa-list"></i> 选集
+      </button>
+      <button class="danmu-control-btn" onclick="showSpeedMenu()">
+        <i class="fa-solid fa-gauge-high"></i> 1.0X
+      </button>
+      <button class="danmu-control-btn" onclick="showStretchMenu()">
+        <i class="fa-solid fa-expand"></i> 原始
+      </button>
+      <button class="danmu-control-btn" onclick="showDanmuPanel()">
+        <i class="fa-solid fa-comment"></i>
+      </button>
+      <button class="danmu-control-btn" onclick="toggleFullscreen()">
+        <i class="fa-solid fa-compress"></i>
+      </button>
+    </div>
+    <button class="danmu-lock-btn">
+      <i class="fa-solid fa-lock"></i>
+    </button>
+  </div>
+  
+  <!-- ===== 选集菜单弹窗 ===== -->
+  <div class="danmu-popup-menu" id="danmu-episode-menu" style="display:none">
+    <div class="danmu-popup-header">
+      <span>选集</span>
+      <span class="danmu-popup-count"></span>
+    </div>
+    <div class="danmu-popup-list">
+    </div>
+  </div>
+  
+  <!-- ===== 播放倍速菜单 ===== -->
+  <div class="danmu-popup-menu" id="danmu-speed-menu" style="display:none">
+    <div class="danmu-popup-header">
+      <span>播放倍速</span>
+    </div>
+    <div class="danmu-popup-list">
+      <div class="danmu-popup-item">0.5X</div>
+      <div class="danmu-popup-item active">1.0X</div>
+      <div class="danmu-popup-item">1.25X</div>
+      <div class="danmu-popup-item">1.5X</div>
+      <div class="danmu-popup-item">1.75X</div>
+      <div class="danmu-popup-item">2.0X</div>
+      <div class="danmu-popup-item">2.5X</div>
+      <div class="danmu-popup-item">3.0X</div>
+    </div>
+  </div>
+  
+  <!-- ===== 拉伸模式菜单 ===== -->
+  <div class="danmu-popup-menu" id="danmu-stretch-menu" style="display:none">
+    <div class="danmu-popup-header">
+      <span>拉伸模式</span>
+    </div>
+    <div class="danmu-popup-list">
+      <div class="danmu-popup-item active">原始</div>
+      <div class="danmu-popup-item">拉伸</div>
+      <div class="danmu-popup-item">等比</div>
+    </div>
+  </div>
+  
+  <!-- ===== 发送弹幕面板 ===== -->
+  <div class="danmu-popup-panel" id="danmu-danmu-panel" style="display:none">
+    <div class="danmu-popup-header">
+      <span>发送弹幕</span>
+      <button class="danmu-popup-close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="danmu-popup-hint">仅本地显示，不会上传到服务器</p>
+    <input type="text" class="danmu-danmu-input" placeholder="输入弹幕内容..." maxlength="50">
+    <div class="danmu-danmu-count">0/50</div>
+    <button class="danmu-send-btn">
+      <i class="fa-solid fa-paper-plane"></i> 发送弹幕
+    </button>
+  </div>
+  
+  <!-- ===== 跳过设置面板 ===== -->
+  <div class="danmu-popup-panel" id="danmu-skip-panel" style="display:none">
+    <div class="danmu-popup-header">
+      <span>跳过设置</span>
+      <button class="danmu-popup-close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="danmu-skip-item">
+      <div class="danmu-skip-header">
+        <span>跳过片头</span>
+        <label class="danmu-switch">
+          <input type="checkbox" checked>
+          <span class="danmu-slider"></span>
+        </label>
+      </div>
+      <p class="danmu-skip-duration">跳过时长: 2分钟</p>
+      <input type="range" min="0" max="300" value="120" class="danmu-slider-range">
+      <div class="danmu-skip-presets">
+        <button class="danmu-skip-preset">30秒</button>
+        <button class="danmu-skip-preset">60秒</button>
+        <button class="danmu-skip-preset">90秒</button>
+        <button class="danmu-skip-preset active">120秒</button>
+      </div>
+    </div>
+    <div class="danmu-skip-item">
+      <div class="danmu-skip-header">
+        <span>跳过片尾</span>
+        <label class="danmu-switch">
+          <input type="checkbox" checked>
+          <span class="danmu-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+</div>

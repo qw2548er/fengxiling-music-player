@@ -1,0 +1,25 @@
+# 本地媒体（版权内容，不随仓库分发）
+music/
+MP3/
+FLAC/
+MP4/
+videos/
+movies/
+Media/
+Download/
+Downloads/
+
+# 运行时/私人数据
+data/
+memory_lib/
+*.log
+__pycache__/
+*.pyc
+index.html
+
+# DSH 源码与日志（不属于本项目，按需自行放入 .nomedia/dsh-src）
+.nomedia/dsh-src/
+.nomedia/dsh-logs/
+
+# 打包产物
+*.zip
