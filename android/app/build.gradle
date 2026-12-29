@@ -19,9 +19,22 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            storeFile file('../release.keystore')
+            storePassword 'fengxiling2026'
+            keyAlias 'fengxiling'
+            keyPassword 'fengxiling2026'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
         }
     }
 

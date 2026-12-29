@@ -25,13 +25,30 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle -p android assembleDebug --no-daemon --stacktrace
+      - name: Prepare stable signing keystore
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f android/release.keystore.b64 ]; then
+            base64 -d android/release.keystore.b64 > android/release.keystore
+          else
+            keytool -genkeypair -v -keystore android/release.keystore -alias fengxiling \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass fengxiling2026 -keypass fengxiling2026 \
+              -dname "CN=Fengxiling, O=Personal, C=CN"
+            base64 -w0 android/release.keystore > android/release.keystore.b64
+            CONTENT=$(cat android/release.keystore.b64)
+            gh api --method PUT repos/${{ github.repository }}/contents/android/release.keystore.b64 \
+              -f message="chore: add stable signing keystore" -f content="$CONTENT" -f branch=main >/dev/null || true
+          fi
+
+      - name: Build release APK
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
 
       - name: Stage APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/debug/app-debug.apk "out/fengxiling-player-3.2.0-embedded.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/fengxiling-player-3.2.0-embedded.apk"
           ls -lh out/
 
       - name: Upload artifact
