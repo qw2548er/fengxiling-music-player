@@ -10,6 +10,7 @@ import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.net.Uri;
 import android.os.Build;
@@ -46,7 +47,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.0-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.1-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
         setupEdgeToEdge();
         buildUi();
         installInsetsListener();
+        hideStatusBar();
         requestRuntimePermissions();
 
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
@@ -120,7 +122,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.0");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.1");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -187,6 +189,32 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void hideStatusBar() {
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                c.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.statusBars());
+            }
+        } else {
+            View decor = w.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            flags |= View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideStatusBar();
+    }
+
     private void setupEdgeToEdge() {
         Window w = getWindow();
         if (Build.VERSION.SDK_INT >= 30) {
@@ -195,7 +223,9 @@ public class MainActivity extends Activity {
             w.getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
         w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -224,7 +254,9 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets i = insets.getInsets(
                         WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                top = i.top;
+                Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+                // 状态栏已隐藏：顶部只保留屏幕挖孔的安全距离，不再给状态栏留空
+                top = cut.top;
                 left = i.left;
                 right = i.right;
                 bottom = i.bottom;
@@ -287,6 +319,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        hideStatusBar();
         if (askedAllFiles && !bootStarted && Build.VERSION.SDK_INT >= 30
                 && Environment.isExternalStorageManager()) {
             startBoot();

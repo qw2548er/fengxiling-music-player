@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-枫溪铃音乐播放器 V3.2.0 UI 适配版
+枫溪铃音乐播放器 V3.2.1 隐藏状态栏版
 完整保留3.0.0-3.0.6所有功能 + AI独立页面 + 三大模型API + 记忆 + 代码编辑器
 新增：自定义背景、背景模糊、背景遮罩、卡片光晕、光晕透明度、主题重置、代码文件上传、AI代码生成与修改
-V3.2.0：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
+V3.2.1：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
 """
 import os, sys, subprocess, webbrowser, json, mimetypes, time, hashlib, base64, re
 from urllib.parse import unquote
@@ -81,12 +81,12 @@ class _LimitedReader:
         except Exception:
             pass
 
-# ====================== 全局配置 V3.2.0 ======================
+# ====================== 全局配置 V3.2.1 ======================
 CONFIG = {
     "SERVER_PORT": 8000,
     "HTML_FILE": "index.html",
-    "TITLE": "枫溪铃音乐播放器 V3.2.0 UI 适配版",
-    "VERSION": "3.2.0",
+    "TITLE": "枫溪铃音乐播放器 V3.2.1 隐藏状态栏版",
+    "VERSION": "3.2.1",
     "MUSIC_DIRS": ["./music", "./MP3", "./FLAC", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Music"), os.path.expanduser("~/Downloads")],
     "VIDEO_DIRS": ["./videos", "./MP4", "./movies", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Videos"), os.path.expanduser("~/Downloads")],
     "SUPPORT_AUDIO": (".mp3",".flac",".wav",".ogg",".m4a",".aac",".wma",".ape",".aiff",".alac",".opus",".dsf",".dff"),
@@ -317,6 +317,10 @@ body{height:100vh;height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:tr
   #p-music>.row{padding:8px;}
   .agi-btn{padding:7px 10px;font-size:12px;}
 }
+/* 受限歌曲角标与轻提示（学习自 NeriPlayer 的权益/受限提示思路） */
+.fxl-limit-badge{display:inline-block;font-size:10px;line-height:1.4;padding:1px 6px;border-radius:6px;margin-left:6px;background:rgba(251,191,36,.18);color:#fbbf24;border:1px solid rgba(251,191,36,.35);vertical-align:middle;white-space:nowrap;}
+#fxl-toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-bottom));transform:translateX(-50%) translateY(12px);max-width:86vw;padding:10px 16px;border-radius:12px;background:rgba(20,18,38,.95);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:13px;line-height:1.5;z-index:100000;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.35);}
+#fxl-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>"""
 
 _FXL_MOBILE_JS = """<script id="fxl-apk-ui-js">
@@ -354,6 +358,60 @@ _FXL_MOBILE_JS = """<script id="fxl-apk-ui-js">
       s.setProperty('--safe-bottom', b + 'px');
     }catch(e){}
   };
+
+  // 非阻塞轻提示
+  window.fxlToast = function(msg){
+    try{
+      var t = document.getElementById('fxl-toast');
+      if(!t){
+        t = document.createElement('div');
+        t.id = 'fxl-toast';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__fxlToastT);
+      window.__fxlToastT = setTimeout(function(){ t.classList.remove('show'); }, 3200);
+    }catch(e){}
+  };
+
+  function wrapOnlinePlay(){
+    if(typeof window.playOnlineSong !== 'function' || window.__fxlWrappedPlay) return;
+    window.__fxlWrappedPlay = true;
+    var orig = window.playOnlineSong;
+    window.playOnlineSong = function(i){
+      try{
+        var s = (typeof onlineSongs !== 'undefined') ? onlineSongs[i] : null;
+        if(s && s.restricted){
+          window.fxlToast('提示：这首歌标记为「' + (s.badge || '受限') + '」，若播放不了可换一首');
+        }
+      }catch(e){}
+      return orig.apply(this, arguments);
+    };
+  }
+  function bindAudioLimitHint(){
+    var a = document.getElementById('audio');
+    if(!a || a.__fxlLimitBound) return;
+    a.__fxlLimitBound = true;
+    a.addEventListener('error', function(){
+      try{
+        var src = a.currentSrc || a.src || '';
+        if(/^https?:/i.test(src)){
+          var cur = null;
+          if(typeof onlineSongs !== 'undefined'){
+            for(var i=0;i<onlineSongs.length;i++){
+              if(onlineSongs[i].url === src){ cur = onlineSongs[i]; break; }
+            }
+          }
+          var extra = cur && cur.restricted ? '（' + (cur.badge || '受限') + '）' : '';
+          window.fxlToast('这首歌暂时放不了' + extra + '，可能受版权/会员限制，换一首试试～');
+        }
+      }catch(e){}
+    }, true);
+  }
+  window.addEventListener('load', function(){
+    setTimeout(function(){ wrapOnlinePlay(); bindAudioLimitHint(); }, 600);
+  });
 })();
 </script>"""
 
@@ -4590,10 +4648,10 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 }}
 
 /* -------- 宽大屏横屏（855dp加宽设备，>=860px，两栏并排） -------- */
-/* 【V3.2.0】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.1】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 窄横屏（普通手机/小平板，<=859px，降级两栏） -------- */
-/* 【V3.2.0】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.1】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 竖屏：全部设备维持原有逻辑，完全不动 -------- */
 @media (orientation: portrait) {{
@@ -4864,7 +4922,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     right: -100%;
   }}
 }}
-/* ===== V3.2.0 卡片 / 设置页 视觉优化 ===== */
+/* ===== V3.2.1 卡片 / 设置页 视觉优化 ===== */
 .glass{{transition:border-color .25s ease, box-shadow .25s ease;}}
 .glass:hover{{border-color:rgba(226,175,107,.30);}}
 .page .glass:hover{{box-shadow:0 12px 30px rgba(0,0,0,.28);}}
@@ -4889,7 +4947,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .settings-page-title h1{{font-size:1.6rem;letter-spacing:.5px;}}
 #p-settings .settings-page-title p{{font-size:13px;opacity:.5;}}
 
-/* ===== V3.2.0 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
+/* ===== V3.2.1 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
 #p-settings .vc-banner{{padding:14px 16px!important;}}
 #p-settings .vc-title{{font-size:15px!important;}}
 #p-settings .vc-badge{{padding:6px 10px!important;margin-top:6px!important;}}
@@ -4900,9 +4958,9 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .vc-dl{{padding:5px 10px!important;font-size:11px!important;}}
 #p-settings .version-update-btn{{padding:10px!important;font-size:12px!important;}}
 
-/* 【V3.2.0】版本卡已改为悬浮气泡，横屏栅格移除 */
+/* 【V3.2.1】版本卡已改为悬浮气泡，横屏栅格移除 */
 
-/* ===== V3.2.0 版本中心：右下角小卡片按钮 + 气泡 ===== */
+/* ===== V3.2.1 版本中心：右下角小卡片按钮 + 气泡 ===== */
 #fxl-vc-fab{{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9000;width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:19px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .18s ease,box-shadow .18s ease,background .18s ease;}}
 #fxl-vc-fab:hover{{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42);}}
 #fxl-vc-fab:active{{transform:scale(.95);}}
@@ -4944,7 +5002,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div class="col">
 <div class="glass" style="padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px">
 <div class="cover" id="cover"><i class="fa-solid fa-music"></i></div>
-<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.0</div>
+<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.1</div>
 <div style="color:var(--accent)" id="martist">个性定制版 第一代</div>
 <div class="lyric" id="lyric"><div id="ltext">—— 选择音乐播放 ——</div></div>
 <div class="prog" id="pbar"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"></div></div>
@@ -6623,7 +6681,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center"><span>重置外观</span><button class="gbtn" id="resettheme" style="font-size:12px">🔄 重置</button></div></div></div>
 
-<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.0 · UI 适配版</div>
+<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.1 · 隐藏状态栏版</div>
 </div></div>
 
 <!-- 版本中心：右下角悬浮小卡片按钮 + 气泡 -->
@@ -6633,7 +6691,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div id="fxl-vc-bubble" role="dialog" aria-label="版本管理中心">
   <div class="fxl-vc-bubble-head">
     <span><i class="fa-solid fa-cloud-arrow-down"></i> 版本管理中心</span>
-    <span class="fxl-vc-bubble-ver">V3.2.0</span>
+    <span class="fxl-vc-bubble-ver">V3.2.1</span>
     <button type="button" class="fxl-vc-bubble-close" aria-label="关闭" onclick="closeVersionBubble(event)">✕</button>
   </div>
   <div class="fxl-vc-bubble-body">
@@ -6655,7 +6713,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
       </div>
       <div class="vc-badge" style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:inline-block;margin-top:8px">
         <span style="font-size:13px;color:white">当前版本：</span>
-        <span style="font-size:15px;font-weight:700;color:white">V3.2.0 UI 适配版</span>
+        <span style="font-size:15px;font-weight:700;color:white">V3.2.1 隐藏状态栏版</span>
       </div>
     </div>
   </div>
@@ -6691,11 +6749,11 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     
     <!-- 历史版本列表 -->
     <div style="display:flex;flex-direction:column;gap:10px">
-      <!-- V3.2.0 -->
+      <!-- V3.2.1 -->
       <div class="vc-item" style="background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(74,158,255,0.3)">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:14px;font-weight:600">V3.2.0 UI 适配版</span>
+            <span style="font-size:14px;font-weight:600">V3.2.1 隐藏状态栏版</span>
             <span style="background:rgba(74,158,255,0.2);color:#4a9eff;font-size:10px;padding:2px 8px;border-radius:10px">当前</span>
           </div>
           <div style="font-size:11px;opacity:.6">在线影视版 · 搜索/播放/选集</div>
@@ -6782,7 +6840,7 @@ document.addEventListener('click', function(e){{
   if(f) f.classList.remove('on');
 }}, true);
 document.addEventListener('keydown', function(e){{ if(e.key==='Escape') closeVersionBubble(); }});
-// 【V3.2.0】版本按钮与气泡只在设置页出现，不污染其它页面
+// 【V3.2.1】版本按钮与气泡只在设置页出现，不污染其它页面
 function syncVersionFab(){{
   var s=document.getElementById('p-settings');
   var show=!!(s && s.classList.contains('on'));
@@ -7139,7 +7197,7 @@ function syncVersionFab(){{
     </div>
   </div>
   <div class="dev-rules-panel-footer">
-    枫溪铃 V3.2.0 · UI 适配版
+    枫溪铃 V3.2.1 · 隐藏状态栏版
   </div>
 </div>
 <script>
@@ -7492,7 +7550,7 @@ function um(){{
         <div class="song-item" onclick="playOnlineSong(${{i}})">
           <div class="song-info">
             <span class="song-idx">${{i+1}}</span>
-            <span class="song-title">🌐 ${{s.name}} - ${{s.artist}}</span>
+            <span class="song-title">🌐 ${{s.name}} - ${{s.artist}}${{s.badge?'<span class="fxl-limit-badge">'+s.badge+'</span>':''}}</span>
           </div>
           <button class="song-fav" onclick="event.stopPropagation();addOnlineToFav(${{i}})">
             <i class="fa-regular fa-heart"></i>
@@ -7921,7 +7979,7 @@ function nav(u){{if(!u.startsWith('http'))u='https://'+u;$('biframe').src=u;$('b
 // 切换经典版UI
 var _classicUIMode = false;
 function toggleClassicUI(){{
-  // 【V3.2.0】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
+  // 【V3.2.1】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
   goAiClassic();
   return;
 
@@ -7982,7 +8040,7 @@ function toggleClassicUI(){{
   }}
 }}
 
-// 【V3.2.0】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
+// 【V3.2.1】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
 function goHarnessChat(){{
   document.querySelectorAll('.tab').forEach(function(x){{x.classList.remove('on');}});
   document.querySelectorAll('.page').forEach(function(x){{x.classList.remove('on');}});
@@ -8013,7 +8071,7 @@ function switchAiSubTab(tab){{
     btn.style.opacity = '1';
   }}
   // 页面切换
-  // 【V3.2.0】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
+  // 【V3.2.1】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
   var tabs = ['chat','image','memory','settings','terminal'];
   tabs.forEach(function(t){{
     var pg = document.getElementById('aiSubPage-'+t);
@@ -14263,6 +14321,21 @@ class Handler(SimpleHTTPRequestHandler):
                 play_url = f"https://music.163.com/song/media/outer/url?id={song_id}.mp3"
                 pic_url = s['album']['picUrl'] if s.get('album') and s['album'].get('picUrl') else ''
                 
+                # 权益/受限识别（学习自 NeriPlayer 的 source refusal 模型）：
+                # fee: 0 免费 / 1 会员 / 4 购买专辑 / 8 低音质免费；privilege.st < 0 视为受限
+                fee = s.get('fee', 0) or 0
+                priv = s.get('privilege') or {}
+                st = priv.get('st') if isinstance(priv, dict) else None
+                restricted = ''
+                badge = ''
+                if fee == 4:
+                    restricted, badge = 'purchase', '付费'
+                elif fee == 1:
+                    restricted, badge = 'member', '会员'
+                elif fee == 8:
+                    restricted, badge = 'trial', '受限'
+                elif st is not None and st < 0:
+                    restricted, badge = 'unavailable', '不可用'
                 songs.append({
                     'id': song_id,
                     'name': song_name,
@@ -14270,7 +14343,10 @@ class Handler(SimpleHTTPRequestHandler):
                     'album': album,
                     'duration': duration,
                     'url': play_url,
-                    'pic': pic_url
+                    'pic': pic_url,
+                    'fee': fee,
+                    'restricted': restricted,
+                    'badge': badge
                 })
             
             total = data['result'].get('songCount', len(songs))
