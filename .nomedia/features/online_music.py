@@ -183,10 +183,7 @@ def _user_playlists(app, limit=12, offset=0):
             out.append(c)
         if len(out) >= limit:
             break
-    if 'more' in d:
-        has_more = bool(d.get('more'))
-    else:
-        has_more = len(pls) >= limit
+    has_more = bool(d.get('more')) or len(pls) >= limit
     return out, has_more
 
 

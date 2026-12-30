@@ -1,4 +1,4 @@
-# 枫溪铃音乐播放器 V3.2.12
+# 枫溪铃音乐播放器 V3.2.13
 
 单文件 Python Web 应用：本地音乐 / 视频播放 + 在线影视聚合搜索 + 弹幕 + 投屏 +
 极速缓存（本机本地化）+ 断点续播 + AI 助手 + 语音交互。
@@ -61,7 +61,7 @@ fengxiling-music-player/
 │   └── assets/              # Lottie 动画 / 字体 / 图片
 ├── memory_lib/              # AI 记忆库（files / images，首次运行自动生成）
 ├── android-shell/           # Android WebView 壳 APK（可选）
-├── 修复说明.md              # 历次改动记录（含 V3.2.12）
+├── 修复说明.md              # 历次改动记录（含 V3.2.13）
 ├── 修补说明_缓存限速.md     # 缓存下载给播放让路的说明
 └── 修补说明_观看记录.md     # 观看记录同名函数互相覆盖的修复说明
 ```
@@ -98,7 +98,7 @@ fengxiling-music-player/
 - 不再需要 Termux；申请「所有文件访问」权限用于扫描
   `/storage/emulated/0/Download/music-player/` 下的音乐/视频（以及系统 `Music`/`Movies` 等目录）
 - 由 GitHub Actions 云端构建：`.github/workflows/build-android.yml`，
-  产物上传到 Release：`fengxiling-player-3.2.12-embedded.apk`
+  产物上传到 Release：`fengxiling-player-3.2.13-embedded.apk`
 
 ### 旧版 WebView 壳
 
