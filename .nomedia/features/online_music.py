@@ -25,6 +25,7 @@ def init(app):
     app.routes.append(('GET', '/api/netease/ai_recommend', ai_recommend))
     app.routes.append(('GET', '/api/netease/playlist', playlist))
     app.routes.append(('GET', '/api/netease/hot_search', hot_search))
+    app.routes.append(('GET', '/api/netease/more_playlists', more_playlists))
 
 
 def _na():
@@ -168,11 +169,11 @@ def _daily_songs(app, limit=30):
     return _norm_songs(songs, limit)
 
 
-def _user_playlists(app, limit=12):
+def _user_playlists(app, limit=12, offset=0):
     uid = _user_id(app)
     if not uid:
-        return []
-    d = _post('/weapi/user/playlist', {'uid': uid, 'offset': 0, 'limit': 30,
+        return [], False
+    d = _post('/weapi/user/playlist', {'uid': uid, 'offset': offset, 'limit': limit,
                                        'includeVideo': True}, app, timeout=12)
     pls = d.get('playlist') or []
     out = []
@@ -182,11 +183,15 @@ def _user_playlists(app, limit=12):
             out.append(c)
         if len(out) >= limit:
             break
-    return out
+    if 'more' in d:
+        has_more = bool(d.get('more'))
+    else:
+        has_more = len(pls) >= limit
+    return out, has_more
 
 
-def _public_playlists(limit=12):
-    d = _post('/weapi/personalized/playlist', {'limit': 12, 'offset': 0, 'total': True, 'n': 1000}, timeout=12)
+def _public_playlists(limit=12, offset=0):
+    d = _post('/weapi/personalized/playlist', {'limit': limit, 'offset': offset, 'total': True, 'n': 1000}, timeout=12)
     res = d.get('result') or []
     out = []
     for p in res:
@@ -204,7 +209,8 @@ def _public_playlists(limit=12):
         })
         if len(out) >= limit:
             break
-    return out
+    has_more = bool(d.get('more')) or len(out) >= limit
+    return out, has_more
 
 
 def _logged_in(app):
@@ -217,10 +223,13 @@ def home(app=None, refresh=''):
     try:
         songs = []
         playlists = []
+        has_more = False
+        playlist_offset = 0
         title = '推荐歌曲'
         if _logged_in(app):
             songs = _daily_songs(app, 30)
-            playlists = _user_playlists(app, 12)
+            playlists, has_more = _user_playlists(app, 12, 0)
+            playlist_offset = len(playlists)
             title = '每日推荐'
             if songs:
                 cover = songs[0].get('pic') or ''
@@ -231,9 +240,11 @@ def home(app=None, refresh=''):
             songs, ctitle, ccover = _chart_detail(cid, 24)
             title = ctitle or cname
         if not playlists:
-            playlists = _public_playlists(12)
+            playlists, has_more = _public_playlists(12, 0)
+            playlist_offset = len(playlists)
         return {'success': True, 'title': title, 'songs': songs,
-                'playlists': playlists, 'loggedIn': _logged_in(app)}
+                'playlists': playlists, 'loggedIn': _logged_in(app),
+                'hasMore': has_more, 'playlistOffset': playlist_offset}
     except Exception as e:
         return {'success': False, 'error': str(e)}
 
@@ -244,7 +255,7 @@ def recommend(app=None, refresh=''):
         songs = []
         title = '换一批'
         if _logged_in(app):
-            pls = _user_playlists(app, 20)
+            pls, _hm = _user_playlists(app, 20)
             # 50% 概率从随机歌单里取，50% 从每日推荐打乱
             if pls and random.random() < 0.55:
                 p = random.choice(pls)
@@ -286,7 +297,7 @@ def ai_recommend(app=None, refresh=''):
                 pool.extend(daily)
                 titles.append('每日推荐')
             # 随机两个我的歌单
-            pls = _user_playlists(app, 20)
+            pls, _hm2 = _user_playlists(app, 20)
             random.shuffle(pls)
             for p in pls[:2]:
                 try:
@@ -346,6 +357,27 @@ def playlist(app=None, id=''):
         return {'success': False, 'error': str(e)}
 
 
+def more_playlists(app=None, offset='0', limit='12'):
+    """展开更多：分页拉取我的歌单 / 推荐歌单。"""
+    try:
+        try:
+            off = max(0, int(offset or 0))
+        except Exception:
+            off = 0
+        try:
+            lim = max(1, min(30, int(limit or 12)))
+        except Exception:
+            lim = 12
+        if _logged_in(app):
+            pls, has_more = _user_playlists(app, lim, off)
+        else:
+            pls, has_more = _public_playlists(lim, off)
+        return {'success': True, 'playlists': pls, 'hasMore': has_more,
+                'nextOffset': off + len(pls)}
+    except Exception as e:
+        return {'success': False, 'error': str(e)}
+
+
 def hot_search(app=None):
     """网易云热搜关键词（给搜索栏热门搜索用）。"""
     try:
@@ -383,6 +415,8 @@ def get_css():
 #online-album-grid .album-desc{opacity:.55;font-size:11px;margin-top:2px;}
 .fxl-online-loading{padding:30px;text-align:center;opacity:.65;font-size:13px;}
 .fxl-playlist-cover{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;margin-bottom:8px;background:rgba(255,255,255,.06);}
+.fxl-online-more{display:block;width:100%;flex:0 0 auto;margin-top:8px;padding:7px 0 2px;background:none;border:none;border-top:1px dashed rgba(255,255,255,.12);color:var(--accent);font-size:12px;text-align:center;cursor:pointer;}
+.fxl-online-more:disabled{opacity:.5;}
 '''
 
 
@@ -392,7 +426,7 @@ def get_js():
   function $id(id){return document.getElementById(id);}
   function esc(s){var d=document.createElement('div');d.textContent=(s==null?'':String(s));return d.innerHTML;}
   function toast(msg){ if(window.fxlToast){window.fxlToast(msg);} }
-  var homeState = {title:'推荐歌曲', songs:[], playlists:[]};
+  var homeState = {title:'推荐歌曲', songs:[], playlists:[], hasMore:false, playlistOffset:0, loadingMore:false};
   function renderSongList(){
     var list=$id('online-songs-list');
     var cnt=$id('online-songs-count');
@@ -431,6 +465,41 @@ def get_js():
         + '<div class="album-cover">'+cover+'<div class="album-play-btn"><i class="fa-solid fa-play"></i></div></div>'
         + '<div class="album-info"><div class="album-name">'+esc(p.name)+'</div><div class="album-desc">'+esc(sub)+'</div></div></div>';
     }).join('');
+    ensureMoreBtn();
+  }
+  function ensureMoreBtn(){
+    var content=$id('online-album-content');
+    var grid=$id('online-album-grid');
+    if(!content||!grid) return null;
+    var btn=$id('fxlOnlineAlbumMore');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='fxlOnlineAlbumMore'; btn.type='button'; btn.className='fxl-online-more';
+      btn.textContent='展开更多 ▾';
+      btn.addEventListener('click', function(){ loadMorePlaylists(); });
+      if(grid.nextSibling) content.insertBefore(btn, grid.nextSibling);
+      else content.appendChild(btn);
+    }
+    if(homeState.loadingMore){ btn.disabled=true; btn.style.display='block'; btn.textContent='加载中…'; }
+    else if(homeState.hasMore){ btn.disabled=false; btn.style.display='block'; btn.textContent='展开更多 ▾'; }
+    else if((homeState.playlists||[]).length > 12){ btn.disabled=true; btn.style.display='block'; btn.textContent='已显示全部'; }
+    else { btn.disabled=true; btn.style.display='none'; }
+    return btn;
+  }
+  function loadMorePlaylists(){
+    if(homeState.loadingMore || !homeState.hasMore) return;
+    homeState.loadingMore=true; ensureMoreBtn();
+    fetch('/api/netease/more_playlists?offset='+homeState.playlistOffset+'&limit=12')
+      .then(function(r){return r.json();}).then(function(d){
+        if(!d||!d.success){ toast('加载更多失败：'+(d&&d.error||'')); return; }
+        var cur=homeState.playlists||[];
+        var seen={}; cur.forEach(function(p){ seen[String(p.id)]=1; });
+        (d.playlists||[]).forEach(function(p){ if(p && !seen[String(p.id)]){ cur.push(p); seen[String(p.id)]=1; } });
+        homeState.playlists=cur;
+        homeState.playlistOffset=d.nextOffset||(homeState.playlistOffset+(d.playlists||[]).length);
+        homeState.hasMore=!!d.hasMore;
+      }).catch(function(e){ toast('加载更多失败：'+e.message); })
+      .finally(function(){ homeState.loadingMore=false; renderPlaylistCards(); });
   }
   window.renderRecommendedAlbums = renderPlaylistCards;
   window.fxlRenderPlaylists = renderPlaylistCards;
@@ -450,6 +519,9 @@ def get_js():
       if(!d||!d.success){ if(showLoading && d&&d.error) toast('加载失败：'+d.error); return; }
       homeState.title=d.title||'推荐歌曲';
       homeState.playlists=d.playlists||[];
+      homeState.hasMore=!!d.hasMore;
+      homeState.playlistOffset=d.playlistOffset||0;
+      homeState.loadingMore=false;
       applySongs(homeState.title, d.songs||[]);
       renderPlaylistCards();
       var inp=$id('online-search-input');
