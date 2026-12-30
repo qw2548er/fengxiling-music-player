@@ -6,6 +6,9 @@ import time
 import urllib.request
 import urllib.parse
 import urllib.error
+import base64
+import random
+import string
 
 _last_app = None
 _UA = ('Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
@@ -18,6 +21,186 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _opener_no_redirect = urllib.request.build_opener(_NoRedirect)
+
+
+
+# ==================== NetEase weapi 加密（AES-128-CBC + RSA） ====================
+_IV = b'0102030405060708'
+_PRESET_KEY = b'0CoJUm6Qyw8W8jud'
+_BASE62 = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+_MODULUS = ('00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725152b3ab17a876aea8a5aa76d2e417629ec4ee341f56135fccf695280104e0312ecbda92557c93870114af6c9d05c4f7f0c3685b7a46bee255932575cce10b424d813cfe4875d3e82047b97ddef52741d546b8e289dc6935b3ece0462db0a22b8e7')
+
+
+def _gmul(a, b):
+    p = 0
+    for _ in range(8):
+        if b & 1:
+            p ^= a
+        hi = a & 0x80
+        a = (a << 1) & 0xff
+        if hi:
+            a ^= 0x1b
+        b >>= 1
+    return p
+
+
+def _make_sbox():
+    sbox = [0] * 256
+    for x in range(256):
+        inv = 0
+        if x:
+            for y in range(1, 256):
+                if _gmul(x, y) == 1:
+                    inv = y
+                    break
+        sbox[x] = (inv ^ ((inv << 1) | (inv >> 7)) ^ ((inv << 2) | (inv >> 6))
+                   ^ ((inv << 3) | (inv >> 5)) ^ ((inv << 4) | (inv >> 4)) ^ 0x63) & 0xff
+    return sbox
+
+
+_SBOX = _make_sbox()
+
+
+def _expand_key(key):
+    rcon = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36]
+    w = list(key)
+    for i in range(4, 44):
+        temp = w[(i - 1) * 4:(i - 1) * 4 + 4]
+        if i % 4 == 0:
+            temp = temp[1:] + temp[:1]
+            temp = [_SBOX[b] for b in temp]
+            temp[0] ^= rcon[i // 4 - 1]
+        prev = w[(i - 4) * 4:(i - 4) * 4 + 4]
+        w.extend([prev[j] ^ temp[j] for j in range(4)])
+    return [w[r * 16:(r + 1) * 16] for r in range(11)]
+
+
+def _encrypt_block(state, rks):
+    def sub(s):
+        return [_SBOX[b] for b in s]
+
+    def shift(s):
+        out = s[:]
+        for row in range(1, 4):
+            for col in range(4):
+                out[col * 4 + row] = s[((col + row) % 4) * 4 + row]
+        return out
+
+    def mix(s):
+        out = [0] * 16
+        for c in range(4):
+            a = s[c * 4:c * 4 + 4]
+            out[c * 4] = _gmul(a[0], 2) ^ _gmul(a[1], 3) ^ a[2] ^ a[3]
+            out[c * 4 + 1] = a[0] ^ _gmul(a[1], 2) ^ _gmul(a[2], 3) ^ a[3]
+            out[c * 4 + 2] = a[0] ^ a[1] ^ _gmul(a[2], 2) ^ _gmul(a[3], 3)
+            out[c * 4 + 3] = _gmul(a[0], 3) ^ a[1] ^ a[2] ^ _gmul(a[3], 2)
+        return out
+
+    s = [b ^ k for b, k in zip(state, rks[0])]
+    for r in range(1, 10):
+        s = sub(s)
+        s = shift(s)
+        s = mix(s)
+        s = [x ^ k for x, k in zip(s, rks[r])]
+    s = sub(s)
+    s = shift(s)
+    s = [x ^ k for x, k in zip(s, rks[10])]
+    return bytes(s)
+
+
+def _aes_cbc_encrypt_text(text, key):
+    data = text.encode('utf-8')
+    pad = 16 - len(data) % 16
+    data += bytes([pad]) * pad
+    rks = _expand_key(key)
+    out = b''
+    prev = _IV
+    for i in range(0, len(data), 16):
+        blk = bytes(a ^ b for a, b in zip(data[i:i + 16], prev))
+        enc = _encrypt_block(blk, rks)
+        out += enc
+        prev = enc
+    return base64.b64encode(out).decode('ascii')
+
+
+def _rsa_encrypt(secret):
+    n = int(_MODULUS, 16)
+    m = int(secret.encode('ascii').hex(), 16)
+    return format(pow(m, 0x10001, n), 'x').zfill(256)
+
+
+def _weapi_data(data):
+    text = json.dumps(data, separators=(',', ':'))
+    secret = ''.join(random.choice(_BASE62) for _ in range(16))
+    params = _aes_cbc_encrypt_text(_aes_cbc_encrypt_text(text, _PRESET_KEY), secret.encode('ascii'))
+    enc_sec = _rsa_encrypt(secret[::-1])
+    return 'params=' + urllib.parse.quote(params) + '&encSecKey=' + enc_sec
+
+
+def _weapi_post(path, data, cookie='', timeout=10):
+    body = _weapi_data(data).encode('ascii')
+    headers = {
+        'User-Agent': _UA,
+        'Referer': 'https://music.163.com/',
+        'Origin': 'https://music.163.com',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json, text/plain, */*',
+    }
+    ck = 'os=pc; appver=2.9.7'
+    if cookie:
+        ck = ck + '; ' + cookie
+    headers['Cookie'] = ck
+    req = urllib.request.Request('https://music.163.com' + path, data=body, headers=headers)
+    try:
+        resp = urllib.request.urlopen(req, timeout=timeout)
+        return getattr(resp, 'status', 200), resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+_COOKIE_ATTRS = {'max-age', 'path', 'expires', 'domain', 'httponly', 'secure', 'samesite',
+                 'version', 'comment', 'priority'}
+
+
+def _clean_cookie_pairs(raw):
+    out = {}
+    if not raw:
+        return out
+    for seg in str(raw).split(';'):
+        seg = seg.strip()
+        if '=' not in seg:
+            continue
+        k, v = seg.split('=', 1)
+        k = k.strip()
+        v = v.strip()
+        if not k or k.lower() in _COOKIE_ATTRS:
+            continue
+        if any(c in k for c in ' \t\r\n,'):
+            continue
+        out[k] = v
+    return out
+
+
+def _profile_with(cookie):
+    nickname = ''
+    user_id = ''
+    avatar = ''
+    try:
+        for api in ('https://music.163.com/api/nuser/account/get',
+                    'https://music.163.com/api/w/nuser/account/get'):
+            st, h, b = _http_get(api, cookie, timeout=8, allow_redirect=True)
+            d = _json_or_empty(b)
+            prof = d.get('profile') or {}
+            acct = d.get('account') or {}
+            if prof or acct:
+                nickname = prof.get('nickname') or acct.get('nickname') or nickname
+                user_id = str(prof.get('userId') or acct.get('id') or user_id)
+                avatar = prof.get('avatarUrl') or ''
+                if nickname or user_id:
+                    break
+    except Exception:
+        pass
+    return nickname, user_id, avatar
 
 
 def init(app):
@@ -120,9 +303,7 @@ def _parse_set_cookie_headers(headers):
     for v in vals:
         try:
             pair = v.split(';', 1)[0]
-            if '=' in pair:
-                k, val = pair.split('=', 1)
-                out[k.strip()] = val.strip()
+            out.update(_clean_cookie_pairs(pair))
         except Exception:
             pass
     return out
@@ -149,27 +330,7 @@ def status(app=None):
     cookie = _load_cookie(app)
     if not cookie or not _has_login_cookie(cookie):
         return {'loggedIn': False}
-    nickname = ''
-    user_id = ''
-    avatar = ''
-    try:
-        for api in ('https://music.163.com/api/nuser/account/get',
-                    'https://music.163.com/api/w/nuser/account/get'):
-            st, h, b = _http_get(api, cookie, timeout=8, allow_redirect=True)
-            d = _json_or_empty(b)
-            prof = d.get('profile') or {}
-            acct = d.get('account') or {}
-            if prof or acct:
-                nickname = prof.get('nickname') or acct.get('nickname') or nickname
-                user_id = str(prof.get('userId') or acct.get('id') or user_id)
-                avatar = prof.get('avatarUrl') or ''
-                if nickname or user_id:
-                    break
-            if d.get('code') == 301:
-                # 登录态失效
-                return {'loggedIn': False}
-    except Exception:
-        pass
+    nickname, user_id, avatar = _profile_with(cookie)
     return {
         'loggedIn': True,
         'nickname': nickname or '网易云用户',
@@ -197,33 +358,53 @@ def qr_start(app=None):
 def qr_poll(app=None, key=''):
     if not key:
         return {'error': '缺少 key', 'code': 400}
+    cookie_pairs = {}
+    d = {}
+    # 1) 官方 weapi 接口（NeriPlayer / NeteaseCloudMusicApi 同款，803 会带 cookie）
     try:
-        api = ('https://music.163.com/api/login/qrcode/client/login?key='
-               + urllib.parse.quote(key) + '&type=1')
-        st, h, b = _http_get(api, timeout=10, allow_redirect=True)
+        st, h, b = _weapi_post('/weapi/login/qrcode/client/login',
+                               {'key': key, 'type': 1, 'csrf_token': ''},
+                               cookie=_load_cookie(app), timeout=10)
         d = _json_or_empty(b)
-        code = d.get('code')
-        # 803 成功：从响应头或响应体收集 Cookie
-        cookie_pairs = _parse_set_cookie_headers(h)
-        body_cookie = d.get('cookie') or ''
-        if body_cookie:
-            for seg in str(body_cookie).split(';'):
-                seg = seg.strip()
-                if '=' in seg:
-                    k, v = seg.split('=', 1)
-                    cookie_pairs[k.strip()] = v.strip()
-        if code == 803 or (_has_login_cookie(_merge_cookie('', cookie_pairs))):
+        cookie_pairs.update(_parse_set_cookie_headers(h))
+        cookie_pairs.update(_clean_cookie_pairs(d.get('cookie') or ''))
+    except Exception:
+        d = {}
+    # 2) 回退旧版公开接口
+    if not d.get('code'):
+        try:
+            api = ('https://music.163.com/api/login/qrcode/client/login?key='
+                   + urllib.parse.quote(key) + '&type=1')
+            st, h, b = _http_get(api, timeout=10, allow_redirect=True)
+            d = _json_or_empty(b)
+            cookie_pairs.update(_parse_set_cookie_headers(h))
+            cookie_pairs.update(_clean_cookie_pairs(d.get('cookie') or ''))
+        except Exception as e:
+            return {'error': str(e), 'loggedIn': False}
+    code = d.get('code')
+    # 803 时如果还是没拿到 MUSIC_U，再补一次旧接口拿 Set-Cookie
+    if str(code) == '803' and 'MUSIC_U' not in cookie_pairs:
+        try:
+            api = ('https://music.163.com/api/login/qrcode/client/login?key='
+                   + urllib.parse.quote(key) + '&type=1')
+            st, h, b = _http_get(api, timeout=10, allow_redirect=True)
+            d2 = _json_or_empty(b)
+            cookie_pairs.update(_parse_set_cookie_headers(h))
+            cookie_pairs.update(_clean_cookie_pairs(d2.get('cookie') or ''))
+        except Exception:
+            pass
+    if str(code) == '803':
+        if 'MUSIC_U' in cookie_pairs:
             old = _load_cookie(app)
             merged = _merge_cookie(old, cookie_pairs)
-            if _has_login_cookie(merged):
-                s = status(app)
-                _save_cookie(merged, s.get('nickname', ''), s.get('userId', ''), app)
-                return {'code': 803, 'message': '登录成功', 'loggedIn': True,
-                        'nickname': s.get('nickname', '')}
-        return {'code': code if code is not None else 0,
-                'message': d.get('message', ''), 'loggedIn': False}
-    except Exception as e:
-        return {'error': str(e), 'loggedIn': False}
+            nickname, user_id, avatar = _profile_with(merged)
+            _save_cookie(merged, nickname, user_id, app)
+            return {'code': 803, 'message': '登录成功', 'loggedIn': True,
+                    'nickname': nickname}
+        return {'code': 803, 'message': '授权成功但未获取到登录 Cookie，请重试或改用网页登录',
+                'loggedIn': False}
+    return {'code': code if code is not None else 0,
+            'message': d.get('message', ''), 'loggedIn': False}
 
 
 def cookie_login(app=None, data=None):
@@ -234,20 +415,14 @@ def cookie_login(app=None, data=None):
         raw = (data.get('cookie') or '').strip()
         if not raw:
             return {'error': '请粘贴包含 MUSIC_U 的 Cookie'}
-        pairs = {}
-        for seg in raw.split(';'):
-            seg = seg.strip()
-            if '=' in seg:
-                k, v = seg.split('=', 1)
-                pairs[k.strip()] = v.strip()
+        pairs = _clean_cookie_pairs(raw)
         cookie = _merge_cookie('', pairs)
         if not _has_login_cookie(cookie):
             return {'error': 'Cookie 里没有找到 MUSIC_U'}
-        _save_cookie(cookie, '', '', app)
-        s = status(app)
-        _save_cookie(cookie, s.get('nickname', ''), s.get('userId', ''), app)
-        s['saved'] = True
-        return s
+        nickname, user_id, avatar = _profile_with(cookie)
+        _save_cookie(cookie, nickname, user_id, app)
+        return {'loggedIn': True, 'nickname': nickname or '网易云用户',
+                'userId': user_id, 'avatar': avatar, 'saved': True}
     except Exception as e:
         return {'error': str(e)}
 
@@ -355,11 +530,16 @@ def get_js():
     m.style.display='flex';
     function poll(){
       fetch('/api/netease/qr_poll?key='+encodeURIComponent(d.key||'')).then(function(r){return r.json();}).then(function(res){
-        if(!res||res.error){return;}
         var tip=el('fxlNetQrTip');
+        if(!res||res.error){ if(tip)tip.textContent='查询状态失败，稍后重试…'; return; }
         if(res.loggedIn||res.code===803){
-          stopQr();closeQr();toast('网易云登录成功'+(res.nickname?'：'+res.nickname:''));
-          fxlNetRefresh();
+          if(res.loggedIn){
+            stopQr();closeQr();toast('网易云登录成功'+(res.nickname?'：'+res.nickname:''));
+            fxlNetRefresh();
+          }else{
+            stopQr();
+            if(tip)tip.textContent='授权成功但没有拿到登录 Cookie：请关闭后重试，或点设置里的「网页登录」';
+          }
         }else if(res.code===800){
           stopQr();if(tip)tip.textContent='二维码已过期，请关闭后重新获取';
         }else if(res.code===802){
@@ -406,10 +586,12 @@ def get_js():
           +(s.userId?'<span style="opacity:.5;font-size:12px">（UID '+esc(s.userId)+'）</span>':'')
           +'</div><div style="font-size:12px;opacity:.6;margin-top:6px">在线音乐的会员/受限歌曲会使用这个账号的权益解析播放地址。</div>'
           +'<div class="fxl-net-row"><button class="primary" onclick="fxlNetQr()">重新扫码</button>'
+          +'<button class="primary" style="background:linear-gradient(135deg,#ff4d6d,#c2185b)" onclick="fxlNetWebLogin()">网页登录</button>'
           +'<button class="danger" onclick="fxlNetLogout()">退出登录</button></div>';
       }else{
         body.innerHTML='<div style="font-size:13px;opacity:.75">未登录 · 使用网易云官方接口登录，会员权益随账号生效</div>'
           +'<div class="fxl-net-row"><button class="primary" onclick="fxlNetQr()">扫码登录</button>'
+          +'<button class="primary" style="background:linear-gradient(135deg,#ff4d6d,#c2185b)" onclick="fxlNetWebLogin()">网页登录</button>'
           +'<button onclick="fxlNetToggleCookie()">Cookie 登录</button></div>'
           +'<div id="fxlNetCookieBox" style="display:none;gap:8px;margin-top:10px;flex-wrap:wrap">'
           +'<input id="fxlNetCookieInput" type="password" placeholder="粘贴包含 MUSIC_U= 的 Cookie">'
@@ -417,6 +599,19 @@ def get_js():
       }
     }).catch(function(){});
   };
+  window.fxlNetWebLogin=function(){
+    try{
+      if(window.FxlNative && window.FxlNative.openNeteaseLogin){
+        window.FxlNative.openNeteaseLogin();
+      }else{
+        window.open('https://music.163.com/login','_blank');
+      }
+    }catch(e){toast('打开网页登录失败：'+e.message);}
+  };
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden){ setTimeout(function(){ if(typeof window.fxlNetRefresh==='function') window.fxlNetRefresh(); }, 300); }
+  });
+  window.addEventListener('focus', function(){ setTimeout(function(){ if(typeof window.fxlNetRefresh==='function') window.fxlNetRefresh(); }, 300); });
   function ensureCard(){
     if(el('fxlNetCard'))return;
     var cont=document.querySelector('#p-settings > div:first-of-type');

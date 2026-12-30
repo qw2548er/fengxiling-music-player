@@ -27,6 +27,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -47,7 +48,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.3-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.4-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -123,7 +124,22 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.3");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.4");
+
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void openNeteaseLogin() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            startActivity(new Intent(MainActivity.this, NetEaseLoginActivity.class));
+                        } catch (Exception e) {
+                            android.util.Log.w("Fengxiling", "open netease login failed", e);
+                        }
+                    }
+                });
+            }
+        }, "FxlNative");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -333,6 +349,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideStatusBar();
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "try{if(window.fxlNetRefresh)setTimeout(window.fxlNetRefresh,200)}catch(e){}", null);
+        }
         if (askedAllFiles && !bootStarted && Build.VERSION.SDK_INT >= 30
                 && Environment.isExternalStorageManager()) {
             startBoot();
