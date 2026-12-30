@@ -9,6 +9,7 @@ import urllib.error
 import base64
 import random
 import string
+import threading
 
 _last_app = None
 _UA = ('Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
@@ -211,11 +212,35 @@ def init(app):
     app.routes.append(('GET', '/api/netease/qr_poll', qr_poll))
     app.routes.append(('POST', '/api/netease/cookie_login', cookie_login))
     app.routes.append(('POST', '/api/netease/logout', logout))
+    app.routes.append(('GET', '/api/netease/keepalive', keepalive))
+    app.routes.append(('POST', '/api/netease/keepalive', keepalive))
     # 提前创建数据目录
     try:
         _data_dir(app)
     except Exception:
         pass
+    try:
+        t = threading.Thread(target=_keepalive_loop, daemon=True)
+        t.start()
+    except Exception:
+        pass
+
+
+def _keepalive_loop():
+    try:
+        time.sleep(25)
+    except Exception:
+        pass
+    while True:
+        try:
+            if _load_cookie(None):
+                keepalive(None)
+        except Exception:
+            pass
+        try:
+            time.sleep(6 * 3600)
+        except Exception:
+            time.sleep(3600)
 
 
 def _data_dir(app=None):
@@ -240,27 +265,59 @@ def _auth_file(app=None):
     return os.path.join(_data_dir(app), 'netease_auth.json')
 
 
-def _load_cookie(app=None):
+def _read_auth(app=None):
     try:
         with open(_auth_file(app), 'r', encoding='utf-8') as f:
             d = json.load(f)
-        return (d.get('cookie') or '').strip()
+        return d if isinstance(d, dict) else {}
     except Exception:
-        return ''
+        return {}
 
 
-def _save_cookie(cookie, nickname='', user_id='', app=None):
+def _write_auth(d, app=None):
     try:
         with open(_auth_file(app), 'w', encoding='utf-8') as f:
-            json.dump({
-                'cookie': cookie,
-                'nickname': nickname,
-                'userId': user_id,
-                'updatedAt': int(time.time() * 1000),
-            }, f, ensure_ascii=False)
+            json.dump(d, f, ensure_ascii=False)
         return True
     except Exception:
         return False
+
+
+def _load_cookie(app=None):
+    return (str(_read_auth(app).get('cookie') or '')).strip()
+
+
+def _save_cookie(cookie, nickname='', user_id='', app=None, new_login=False, last_keepalive=None):
+    old = _read_auth(app)
+    now = int(time.time() * 1000)
+    d = {
+        'cookie': cookie,
+        'nickname': nickname or ('' if new_login else old.get('nickname', '')),
+        'userId': user_id or ('' if new_login else old.get('userId', '')),
+        'updatedAt': now,
+    }
+    if new_login or not old.get('loginAt'):
+        d['loginAt'] = now
+    else:
+        d['loginAt'] = old.get('loginAt')
+    if last_keepalive is not None:
+        d['lastKeepAlive'] = last_keepalive
+    elif old.get('lastKeepAlive') and not new_login:
+        d['lastKeepAlive'] = old.get('lastKeepAlive')
+    if new_login:
+        d['lastKeepAlive'] = now
+    return _write_auth(d, app)
+
+
+def _days(login_at):
+    try:
+        la = int(login_at or 0)
+    except Exception:
+        la = 0
+    if not la:
+        return 1
+    elapsed = max(0, int(time.time() * 1000) - la)
+    return max(1, elapsed // 86400000 + 1)
 
 
 def get_cookie_header():
@@ -327,15 +384,55 @@ def _has_login_cookie(cookie):
 
 
 def status(app=None):
-    cookie = _load_cookie(app)
+    d = _read_auth(app)
+    cookie = (str(d.get('cookie') or '')).strip()
     if not cookie or not _has_login_cookie(cookie):
-        return {'loggedIn': False}
+        return {'loggedIn': False, 'days': 0}
     nickname, user_id, avatar = _profile_with(cookie)
+    login_at = d.get('loginAt') or 0
+    if not login_at:
+        login_at = int(time.time() * 1000)
+        _save_cookie(cookie, nickname or d.get('nickname', ''), user_id or d.get('userId', ''), app)
     return {
         'loggedIn': True,
-        'nickname': nickname or '网易云用户',
-        'userId': user_id,
+        'nickname': nickname or d.get('nickname') or '网易云用户',
+        'userId': user_id or d.get('userId', ''),
         'avatar': avatar,
+        'loginAt': login_at,
+        'days': _days(login_at),
+        'lastKeepAlive': d.get('lastKeepAlive', 0),
+    }
+
+
+def keepalive(app=None):
+    """登录保活：尝试刷新 token + 访问账号接口维持会话，返回已登录天数。"""
+    d = _read_auth(app)
+    cookie = (str(d.get('cookie') or '')).strip()
+    if not cookie or not _has_login_cookie(cookie):
+        return {'loggedIn': False, 'days': 0}
+    new_pairs = {}
+    try:
+        st, h, b = _weapi_post('/weapi/login/token/refresh', {'csrf_token': ''},
+                               cookie=cookie, timeout=10)
+        jd = _json_or_empty(b)
+        new_pairs.update(_parse_set_cookie_headers(h))
+        new_pairs.update(_clean_cookie_pairs(jd.get('cookie') or ''))
+    except Exception:
+        pass
+    merged = _merge_cookie(cookie, new_pairs) if new_pairs else cookie
+    nickname, user_id, avatar = _profile_with(merged)
+    now = int(time.time() * 1000)
+    login_at = d.get('loginAt') or now
+    _save_cookie(merged, nickname or d.get('nickname', ''), user_id or d.get('userId', ''),
+                 app, new_login=False, last_keepalive=now)
+    return {
+        'loggedIn': True,
+        'nickname': nickname or d.get('nickname') or '网易云用户',
+        'userId': user_id or d.get('userId', ''),
+        'days': _days(login_at),
+        'loginAt': login_at,
+        'lastKeepAlive': now,
+        'refreshed': bool(new_pairs),
     }
 
 
@@ -398,7 +495,7 @@ def qr_poll(app=None, key=''):
             old = _load_cookie(app)
             merged = _merge_cookie(old, cookie_pairs)
             nickname, user_id, avatar = _profile_with(merged)
-            _save_cookie(merged, nickname, user_id, app)
+            _save_cookie(merged, nickname, user_id, app, new_login=True)
             return {'code': 803, 'message': '登录成功', 'loggedIn': True,
                     'nickname': nickname}
         return {'code': 803, 'message': '授权成功但未获取到登录 Cookie，请重试或改用网页登录',
@@ -420,7 +517,7 @@ def cookie_login(app=None, data=None):
         if not _has_login_cookie(cookie):
             return {'error': 'Cookie 里没有找到 MUSIC_U'}
         nickname, user_id, avatar = _profile_with(cookie)
-        _save_cookie(cookie, nickname, user_id, app)
+        _save_cookie(cookie, nickname, user_id, app, new_login=True)
         return {'loggedIn': True, 'nickname': nickname or '网易云用户',
                 'userId': user_id, 'avatar': avatar, 'saved': True}
     except Exception as e:
@@ -590,7 +687,8 @@ def get_js():
       if(s.loggedIn){
         body.innerHTML='<div style="font-size:14px">✅ 已登录：<b>'+esc(s.nickname||'网易云用户')+'</b>'
           +(s.userId?'<span style="opacity:.5;font-size:12px">（UID '+esc(s.userId)+'）</span>':'')
-          +'</div><div style="font-size:12px;opacity:.6;margin-top:6px">在线音乐的会员/受限歌曲会使用这个账号的权益解析播放地址。</div>'
+          +'<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.10);font-size:12px">已登录 '+(s.days||1)+' 天</span>'
+          +'</div><div style="font-size:12px;opacity:.6;margin-top:6px">登录状态长期保活中（每 6 小时自动续期） · 在线音乐的会员/受限歌曲会使用这个账号的权益解析播放地址。</div>'
           +'<div class="fxl-net-row"><button class="primary" onclick="fxlNetQr()">重新扫码</button>'
           +'<button class="primary" style="background:linear-gradient(135deg,#ff4d6d,#c2185b)" onclick="fxlNetWebLogin()">网页登录</button>'
           +'<button class="danger" onclick="fxlNetLogout()">退出登录</button></div>';
@@ -618,6 +716,14 @@ def get_js():
     if(!document.hidden){ setTimeout(function(){ if(typeof window.fxlNetRefresh==='function') window.fxlNetRefresh(); }, 300); }
   });
   window.addEventListener('focus', function(){ setTimeout(function(){ if(typeof window.fxlNetRefresh==='function') window.fxlNetRefresh(); }, 300); });
+  // 登录保活：页面打开后先续期一次，之后每 6 小时自动续期
+  function pingKeepAlive(first){
+    fetch('/api/netease/keepalive').then(function(r){return r.json();}).then(function(d){
+      if(d&&d.loggedIn&&first){ fxlNetRefresh(); }
+    }).catch(function(){});
+  }
+  setTimeout(function(){ pingKeepAlive(true); }, 2500);
+  setInterval(function(){ pingKeepAlive(false); }, 6*3600*1000);
   function ensureCard(){
     if(el('fxlNetCard'))return;
     var cont=document.querySelector('#p-settings > div:first-of-type');

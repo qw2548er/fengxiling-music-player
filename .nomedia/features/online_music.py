@@ -433,6 +433,7 @@ def get_js():
     }).join('');
   }
   window.renderRecommendedAlbums = renderPlaylistCards;
+  window.fxlRenderPlaylists = renderPlaylistCards;
 
   function applySongs(title, songs){
     window.onlineSongs = songs || [];
@@ -495,6 +496,21 @@ def get_js():
       else { draw(window.hotSearchKeywords||[]); }
     }).catch(function(){ draw(window.hotSearchKeywords||[]); });
   };
+  // 专辑/歌词标签切换：切回专辑时自动重新显示/刷新歌单封面
+  try{
+    var _origSwitchOnlineTab = window.switchOnlineTab;
+    window.switchOnlineTab = function(tab){
+      if(typeof _origSwitchOnlineTab === 'function'){ _origSwitchOnlineTab(tab); }
+      if(tab === 'albums'){
+        var c = $id('online-album-content');
+        if(c){ c.classList.add('active'); c.style.removeProperty('display'); }
+        var g = $id('online-album-grid');
+        if(g){ g.style.display='grid'; g.style.removeProperty('height'); }
+        renderPlaylistCards();
+        if(!(homeState.playlists||[]).length){ window.fxlLoadOnlineHome(false); }
+      }
+    };
+  }catch(e){}
   // 原脚本里「换一批」/AI推荐/推荐专辑点击仍是旧逻辑，这里统一替换后重新绑定
   function initOnline(){
     // 清掉旧缓存里固定的专辑数据：只清我们页面旧的 album_cache_，保留其他
