@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-枫溪铃音乐播放器 V3.2.13 在线音乐版
+枫溪铃音乐播放器 V3.2.14 在线音乐版
 完整保留3.0.0-3.0.6所有功能 + AI独立页面 + 三大模型API + 记忆 + 代码编辑器
 新增：自定义背景、背景模糊、背景遮罩、卡片光晕、光晕透明度、主题重置、代码文件上传、AI代码生成与修改
-V3.2.13：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
+V3.2.14：APK 内置版 UI 适配（全面屏安全区、移动端响应式布局、顶部导航、底部播放条、版本号更新）
 """
 import os, sys, subprocess, webbrowser, json, mimetypes, time, hashlib, base64, re
 from urllib.parse import unquote
@@ -81,12 +81,12 @@ class _LimitedReader:
         except Exception:
             pass
 
-# ====================== 全局配置 V3.2.13 ======================
+# ====================== 全局配置 V3.2.14 ======================
 CONFIG = {
     "SERVER_PORT": 8000,
     "HTML_FILE": "index.html",
-    "TITLE": "枫溪铃音乐播放器 V3.2.13 在线音乐版",
-    "VERSION": "3.2.13",
+    "TITLE": "枫溪铃音乐播放器 V3.2.14 在线音乐版",
+    "VERSION": "3.2.14",
     "MUSIC_DIRS": ["./music", "./MP3", "./FLAC", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Music"), os.path.expanduser("~/Downloads")],
     "VIDEO_DIRS": ["./videos", "./MP4", "./movies", "./Downloads", "./Download", "./Media", os.path.expanduser("~/Videos"), os.path.expanduser("~/Downloads")],
     "SUPPORT_AUDIO": (".mp3",".flac",".wav",".ogg",".m4a",".aac",".wma",".ape",".aiff",".alac",".opus",".dsf",".dff"),
@@ -501,6 +501,269 @@ _FXL_MOBILE_JS = """<script id="fxl-apk-ui-js">
   }
   setTimeout(fxlInitOnlineLyric, 1200);
   window.addEventListener('load', function(){ setTimeout(fxlInitOnlineLyric, 1400); });
+
+  // ==================== 在线音乐状态持久化 / 历史收藏修复 / 定位修复 ====================
+  (function(){
+    try{
+      var LS = window.localStorage;
+      function readJSON(k, d){ try{ var v=LS.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+      function writeJSON(k,v){ try{ LS.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+      var lib = readJSON('fxl_online_library', []);
+      if(!Array.isArray(lib)) lib=[];
+      var libByUrl = {};
+      lib.forEach(function(s){ if(s && s.url) libByUrl[s.url]=s; });
+
+      var ph = readJSON('play_history', []);
+      var phUrls = [];
+      if(Array.isArray(ph)){
+        ph.forEach(function(h){
+          if(!h || !h.id || !h.name) return;
+          var url='/api/netease/url?id='+h.id;
+          phUrls.push(url);
+          if(!libByUrl[url]){
+            var s={id:String(h.id), name:h.name, artist:h.artist||'未知', album:'', duration:0, url:url, pic:'', fee:0, restricted:'', badge:''};
+            lib.push(s); libByUrl[url]=s;
+          }
+        });
+      }
+
+      var savedOnline = readJSON('fxl_online_songs', null);
+      if(Array.isArray(savedOnline) && savedOnline.length){
+        window.onlineSongs = savedOnline;
+        try{ onlineSongs = savedOnline; }catch(e){}
+      }
+      var savedTitle = LS.getItem('fxl_online_title');
+      if(savedTitle){ var ost=document.getElementById('online-songs-title'); if(ost) ost.textContent=savedTitle; }
+
+      function appendLibSong(s){
+        if(!s || !s.url) return;
+        if(ML.indexOf(s.url) === -1){
+          ML.push(s.url);
+          TL.push((s.name||'') + (s.artist?(' - '+s.artist):''));
+        }
+      }
+      lib.forEach(appendLibSong);
+      for(var pi=phUrls.length-1; pi>=0; pi--){ appendLibSong(libByUrl[phUrls[pi]]); }
+
+      var hist = Array.isArray(S.hist) ? S.hist.slice() : [];
+      var used = {};
+      hist.forEach(function(i){ if(typeof i==='number' && i>=0 && i<ML.length && TL[i]) used[i]=1; });
+      var phPool = [];
+      phUrls.forEach(function(u){
+        var idx = ML.indexOf(u);
+        if(idx>=0 && !used[idx] && phPool.indexOf(idx)===-1) phPool.push(idx);
+      });
+      var newHist=[]; var seen={};
+      hist.forEach(function(i){
+        if(typeof i==='number' && i>=0 && i<ML.length && TL[i]){
+          if(!seen[i]){ seen[i]=1; newHist.push(i); }
+        }else{
+          while(phPool.length){
+            var ni=phPool.shift();
+            if(!seen[ni]){ seen[ni]=1; newHist.push(ni); break; }
+          }
+        }
+      });
+      S.hist = newHist.slice(0,200);
+      writeJSON('hist', S.hist);
+
+      var fav = Array.isArray(S.fav) ? S.fav.filter(function(i){ return typeof i==='number' && i>=0 && i<ML.length && TL[i]; }) : [];
+      var seenF={};
+      fav = fav.filter(function(i){ if(seenF[i]) return false; seenF[i]=1; return true; });
+      S.fav = fav;
+      writeJSON('fav', S.fav);
+      writeJSON('fxl_online_library', lib);
+
+      window.fxlRememberOnlineSong = function(s){
+        try{
+          if(!s || !s.url) return;
+          var arr = readJSON('fxl_online_library', []);
+          if(!Array.isArray(arr)) arr=[];
+          var found=false;
+          for(var k=0;k<arr.length;k++){
+            if(arr[k] && arr[k].url===s.url){
+              arr[k]=Object.assign({}, arr[k], s);
+              found=true; break;
+            }
+          }
+          if(!found){
+            arr.push({id:s.id||'', name:s.name||'', artist:s.artist||'', album:s.album||'', duration:s.duration||0,
+                      url:s.url, pic:s.pic||'', fee:s.fee||0, restricted:s.restricted||'', badge:s.badge||''});
+          }
+          writeJSON('fxl_online_library', arr);
+          if(ML.indexOf(s.url)===-1){
+            ML.push(s.url);
+            TL.push((s.name||'') + (s.artist?(' - '+s.artist):''));
+          }
+        }catch(e){}
+      };
+      window.fxlSaveOnlineList = function(){
+        try{
+          if(typeof onlineSongs !== 'undefined' && Array.isArray(onlineSongs)){
+            writeJSON('fxl_online_songs', onlineSongs.slice(0,120));
+            var t=document.getElementById('online-songs-title');
+            if(t) LS.setItem('fxl_online_title', t.textContent||'');
+          }
+        }catch(e){}
+      };
+      var _lastOnlineSig='';
+      setInterval(function(){
+        try{
+          if(typeof onlineSongs !== 'undefined' && Array.isArray(onlineSongs)){
+            var sig = onlineSongs.length + '|' + (onlineSongs[0]?onlineSongs[0].url:'') + '|' + (onlineSongs[onlineSongs.length-1]?onlineSongs[onlineSongs.length-1].url:'');
+            if(sig !== _lastOnlineSig){ _lastOnlineSig = sig; window.fxlSaveOnlineList(); }
+          }
+        }catch(e){}
+      }, 1500);
+      window.addEventListener('pagehide', function(){ try{ window.fxlSaveOnlineList(); }catch(e){} });
+      window.addEventListener('beforeunload', function(){ try{ window.fxlSaveOnlineList(); }catch(e){} });
+
+      function saveLastPlay(){
+        try{
+          if(typeof S==='undefined' || S.ci<0 || !ML[S.ci]) return;
+          var a=document.getElementById('audio'); if(!a) return;
+          var url=ML[S.ci];
+          var song=null;
+          for(var k=0;k<lib.length;k++){ if(lib[k] && lib[k].url===url){ song=lib[k]; break; } }
+          if(!song && url.indexOf('/api/netease/url?id=')===0){
+            var sid=url.split('id=')[1].split('&')[0];
+            song={id:sid, name:'', artist:'', url:url, pic:''};
+          }
+          writeJSON('fxl_last_play', {
+            url: url, title: TL[S.ci]||'', time: a.currentTime||0,
+            paused: !!a.paused,
+            tab: (typeof currentPlaylistTab!=='undefined'?currentPlaylistTab:'all'),
+            online: url.indexOf('/api/netease/url?id=')===0,
+            cover: (song && song.pic)?song.pic:'',
+            at: Date.now()
+          });
+        }catch(e){}
+      }
+      var lastSaveAt=0;
+      function bindAudioState(){
+        var a=document.getElementById('audio'); if(!a || a.__fxlStateBound) return;
+        a.__fxlStateBound=true;
+        ['play','pause','seeked','loadedmetadata','ended'].forEach(function(ev){
+          a.addEventListener(ev, function(){ setTimeout(saveLastPlay, 120); });
+        });
+        a.addEventListener('timeupdate', function(){
+          var now=Date.now(); if(now-lastSaveAt>2000){ lastSaveAt=now; saveLastPlay(); }
+        });
+      }
+      setTimeout(bindAudioState, 800);
+      window.addEventListener('pagehide', saveLastPlay);
+      window.addEventListener('beforeunload', saveLastPlay);
+
+      var last = readJSON('fxl_last_play', null);
+      if(last && last.url){
+        var lidx = ML.indexOf(last.url);
+        if(lidx >= 0){
+          var restoreLastSong = function(){
+            try{
+              var a=document.getElementById('audio'); if(!a) return;
+              S.ci = lidx;
+              a.src = ML[lidx];
+              a.load();
+              var targetTime = Number(last.time||0) || 0;
+              if(targetTime > 0){
+                var setT = function(){
+                  try{ if(isFinite(a.duration) && targetTime < a.duration) a.currentTime = targetTime; }catch(e){}
+                };
+                a.addEventListener('loadedmetadata', setT, {once:true});
+                setTimeout(setT, 700);
+              }
+              var title = last.title || TL[lidx] || '';
+              if(document.getElementById('mtitle')) document.getElementById('mtitle').textContent = title;
+              if(document.getElementById('martist')) document.getElementById('martist').textContent = last.online ? '在线音乐' : '本地音乐';
+              if(document.getElementById('full-lyric-title')) document.getElementById('full-lyric-title').textContent = title;
+              if(document.getElementById('play-title')) document.getElementById('play-title').textContent = title;
+              if(document.getElementById('play-artist')) document.getElementById('play-artist').textContent = '已恢复上次播放';
+              if(last.cover){
+                ['cover','play-cover'].forEach(function(id){
+                  var c=document.getElementById(id);
+                  if(c){ c.style.backgroundImage='url('+last.cover+')'; c.style.backgroundSize='cover'; c.innerHTML=''; }
+                });
+              }
+              if(typeof uf==='function') uf();
+              if(typeof um==='function') um();
+              if(typeof updatePlayList==='function') updatePlayList();
+              if(typeof uh==='function') uh();
+              if(typeof updateFavCount==='function') updateFavCount();
+              try{ if(typeof ll==='function') ll(title); }catch(e){}
+            }catch(e){}
+          };
+          if(document.readyState==='complete' || document.readyState==='interactive'){
+            setTimeout(restoreLastSong, 350);
+          }else{
+            window.addEventListener('DOMContentLoaded', function(){ setTimeout(restoreLastSong, 350); });
+          }
+        }
+      }
+
+      var savedTab = LS.getItem('fxl_playlist_tab');
+      try{
+        var _origSwitch = window.switchPlaylistTab;
+        if(typeof _origSwitch === 'function'){
+          window.switchPlaylistTab = function(tab){
+            try{ LS.setItem('fxl_playlist_tab', tab); }catch(e){}
+            return _origSwitch.apply(this, arguments);
+          };
+        }
+      }catch(e){}
+      if(savedTab && savedTab!=='all'){
+        var applyTab = function(){
+          try{ if(typeof switchPlaylistTab==='function') switchPlaylistTab(savedTab); }catch(e){}
+        };
+        if(document.readyState==='complete' || document.readyState==='interactive'){
+          setTimeout(applyTab, 550);
+        }else{
+          window.addEventListener('DOMContentLoaded', function(){ setTimeout(applyTab, 550); });
+        }
+      }
+
+      try{
+        var _origPm = window.pm;
+        if(typeof _origPm === 'function'){
+          window.pm = function(i){
+            try{
+              if(i>=0 && i<ML.length && ML[i].indexOf('/api/netease/url?id=')===0){
+                if(window.fxlRememberOnlineSong){
+                  var s = null;
+                  for(var k=0;k<lib.length;k++){ if(lib[k] && lib[k].url===ML[i]){ s=lib[k]; break; } }
+                  if(s) window.fxlRememberOnlineSong(s);
+                }
+              }
+            }catch(e){}
+            var r = _origPm.apply(this, arguments);
+            setTimeout(function(){ try{ saveLastPlay(); }catch(e){} }, 400);
+            return r;
+          };
+        }
+      }catch(e){}
+    }catch(e){}
+  })();
+
+  window.scrollToCurrent = function(){
+    try{
+      var list=document.getElementById('mlist'); if(!list) return;
+      var active=list.querySelector('.song-item.active');
+      if(!active && typeof S!=='undefined' && S.ci>=0 && typeof ML!=='undefined' && ML[S.ci]){
+        var cur=ML[S.ci];
+        var items=list.querySelectorAll('.song-item');
+        for(var i=0;i<items.length;i++){
+          var s=(typeof onlineSongs!=='undefined'&&onlineSongs[i])?onlineSongs[i]:null;
+          if(s && (s.url===cur || cur.endsWith(s.url))){ active=items[i]; break; }
+        }
+      }
+      if(active){
+        active.scrollIntoView({behavior:'smooth',block:'center'});
+        var ob=active.style.background;
+        active.style.background='rgba(199,146,234,.35)';
+        setTimeout(function(){ active.style.background=ob; }, 900);
+      }else if(window.fxlToast){ window.fxlToast('当前歌曲不在当前列表中'); }
+    }catch(e){}
+  };
 })();
 </script>"""
 
@@ -4737,10 +5000,10 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 }}
 
 /* -------- 宽大屏横屏（855dp加宽设备，>=860px，两栏并排） -------- */
-/* 【V3.2.13】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.14】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 窄横屏（普通手机/小平板，<=859px，降级两栏） -------- */
-/* 【V3.2.13】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
+/* 【V3.2.14】已移除失效的横屏设置页规则（DOM 里没有外层容器，交由 .on 栅格统一接管） */
 
 /* -------- 竖屏：全部设备维持原有逻辑，完全不动 -------- */
 @media (orientation: portrait) {{
@@ -5011,7 +5274,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     right: -100%;
   }}
 }}
-/* ===== V3.2.13 卡片 / 设置页 视觉优化 ===== */
+/* ===== V3.2.14 卡片 / 设置页 视觉优化 ===== */
 .glass{{transition:border-color .25s ease, box-shadow .25s ease;}}
 .glass:hover{{border-color:rgba(226,175,107,.30);}}
 .page .glass:hover{{box-shadow:0 12px 30px rgba(0,0,0,.28);}}
@@ -5036,7 +5299,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .settings-page-title h1{{font-size:1.6rem;letter-spacing:.5px;}}
 #p-settings .settings-page-title p{{font-size:13px;opacity:.5;}}
 
-/* ===== V3.2.13 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
+/* ===== V3.2.14 版本管理中心：竖屏收紧 / 横屏右侧窄长条 ===== */
 #p-settings .vc-banner{{padding:14px 16px!important;}}
 #p-settings .vc-title{{font-size:15px!important;}}
 #p-settings .vc-badge{{padding:6px 10px!important;margin-top:6px!important;}}
@@ -5047,9 +5310,9 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 #p-settings .vc-dl{{padding:5px 10px!important;font-size:11px!important;}}
 #p-settings .version-update-btn{{padding:10px!important;font-size:12px!important;}}
 
-/* 【V3.2.13】版本卡已改为悬浮气泡，横屏栅格移除 */
+/* 【V3.2.14】版本卡已改为悬浮气泡，横屏栅格移除 */
 
-/* ===== V3.2.13 版本中心：右下角小卡片按钮 + 气泡 ===== */
+/* ===== V3.2.14 版本中心：右下角小卡片按钮 + 气泡 ===== */
 #fxl-vc-fab{{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9000;width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:19px;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .18s ease,box-shadow .18s ease,background .18s ease;}}
 #fxl-vc-fab:hover{{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42);}}
 #fxl-vc-fab:active{{transform:scale(.95);}}
@@ -5091,7 +5354,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div class="col">
 <div class="glass" style="padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px">
 <div class="cover" id="cover"><i class="fa-solid fa-music"></i></div>
-<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.13</div>
+<div style="font-size:1.1rem;font-weight:600" id="mtitle">枫溪铃 V3.2.14</div>
 <div style="color:var(--accent)" id="martist">个性定制版 第一代</div>
 <div class="lyric" id="lyric"><div id="ltext">—— 选择音乐播放 ——</div></div>
 <div class="prog" id="pbar"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"></div></div>
@@ -6770,7 +7033,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center"><span>重置外观</span><button class="gbtn" id="resettheme" style="font-size:12px">🔄 重置</button></div></div></div>
 
-<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.13 · 在线音乐版</div>
+<div style="text-align:center;opacity:.5;font-size:12px;padding:20px">枫溪铃 V3.2.14 · 在线音乐版</div>
 </div></div>
 
 <!-- 版本中心：右下角悬浮小卡片按钮 + 气泡 -->
@@ -6780,7 +7043,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
 <div id="fxl-vc-bubble" role="dialog" aria-label="版本管理中心">
   <div class="fxl-vc-bubble-head">
     <span><i class="fa-solid fa-cloud-arrow-down"></i> 版本管理中心</span>
-    <span class="fxl-vc-bubble-ver">V3.2.13</span>
+    <span class="fxl-vc-bubble-ver">V3.2.14</span>
     <button type="button" class="fxl-vc-bubble-close" aria-label="关闭" onclick="closeVersionBubble(event)">✕</button>
   </div>
   <div class="fxl-vc-bubble-body">
@@ -6802,7 +7065,7 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
       </div>
       <div class="vc-badge" style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:inline-block;margin-top:8px">
         <span style="font-size:13px;color:white">当前版本：</span>
-        <span style="font-size:15px;font-weight:700;color:white">V3.2.13 在线音乐版</span>
+        <span style="font-size:15px;font-weight:700;color:white">V3.2.14 在线音乐版</span>
       </div>
     </div>
   </div>
@@ -6838,11 +7101,11 @@ body.player-max-mode.show-max-playlist #p-music .col > .glass:last-child{{
     
     <!-- 历史版本列表 -->
     <div style="display:flex;flex-direction:column;gap:10px">
-      <!-- V3.2.13 -->
+      <!-- V3.2.14 -->
       <div class="vc-item" style="background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(74,158,255,0.3)">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:14px;font-weight:600">V3.2.13 在线音乐版</span>
+            <span style="font-size:14px;font-weight:600">V3.2.14 在线音乐版</span>
             <span style="background:rgba(74,158,255,0.2);color:#4a9eff;font-size:10px;padding:2px 8px;border-radius:10px">当前</span>
           </div>
           <div style="font-size:11px;opacity:.6">在线影视版 · 搜索/播放/选集</div>
@@ -6929,7 +7192,7 @@ document.addEventListener('click', function(e){{
   if(f) f.classList.remove('on');
 }}, true);
 document.addEventListener('keydown', function(e){{ if(e.key==='Escape') closeVersionBubble(); }});
-// 【V3.2.13】版本按钮与气泡只在设置页出现，不污染其它页面
+// 【V3.2.14】版本按钮与气泡只在设置页出现，不污染其它页面
 function syncVersionFab(){{
   var s=document.getElementById('p-settings');
   var show=!!(s && s.classList.contains('on'));
@@ -7286,7 +7549,7 @@ function syncVersionFab(){{
     </div>
   </div>
   <div class="dev-rules-panel-footer">
-    枫溪铃 V3.2.13 · 在线音乐版
+    枫溪铃 V3.2.14 · 在线音乐版
   </div>
 </div>
 <script>
@@ -7636,7 +7899,7 @@ function um(){{
       $('mlist').innerHTML='<div style="text-align:center;padding:40px;"><i class="fa-solid fa-wand-magic-sparkles" style="font-size:48px;margin-bottom:16px;display:block;color:var(--accent);"></i><p style="font-size:14px;opacity:.8;margin-bottom:20px;">不知道听什么？让AI给你推荐吧~</p><button class="gbtn" onclick="aiRecommendSongs()" style="background:linear-gradient(135deg,var(--accent),#a855f7);padding:10px 24px;font-size:14px;"><i class="fa-solid fa-sparkles"></i> AI推荐歌曲</button></div>';
     }}else{{
       $('mlist').innerHTML=onlineSongs.map((s,i)=>`
-        <div class="song-item" onclick="playOnlineSong(${{i}})">
+        <div class="song-item ${{(typeof ML!=='undefined'&&S.ci>=0&&ML[S.ci]===s.url)?'active':''}}" onclick="playOnlineSong(${{i}})">
           <div class="song-info">
             <span class="song-idx">${{i+1}}</span>
             <span class="song-title">🌐 ${{s.name}} - ${{s.artist}}${{s.badge?'<span class="fxl-limit-badge">'+s.badge+'</span>':''}}</span>
@@ -8068,7 +8331,7 @@ function nav(u){{if(!u.startsWith('http'))u='https://'+u;$('biframe').src=u;$('b
 // 切换经典版UI
 var _classicUIMode = false;
 function toggleClassicUI(){{
-  // 【V3.2.13】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
+  // 【V3.2.14】经典对话已经独立成 AI 助手页，旧的双模式切换不再需要
   goAiClassic();
   return;
 
@@ -8129,7 +8392,7 @@ function toggleClassicUI(){{
   }}
 }}
 
-// 【V3.2.13】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
+// 【V3.2.14】新版对话已迁入 AI 工作台页面；AI 助手页只保留经典对话
 function goHarnessChat(){{
   document.querySelectorAll('.tab').forEach(function(x){{x.classList.remove('on');}});
   document.querySelectorAll('.page').forEach(function(x){{x.classList.remove('on');}});
@@ -8160,7 +8423,7 @@ function switchAiSubTab(tab){{
     btn.style.opacity = '1';
   }}
   // 页面切换
-  // 【V3.2.13】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
+  // 【V3.2.14】classic 面板在 AI 助手页，归页内常显，不参与 AI 工作台的 Tab 切换
   var tabs = ['chat','image','memory','settings','terminal'];
   tabs.forEach(function(t){{
     var pg = document.getElementById('aiSubPage-'+t);
@@ -9315,7 +9578,7 @@ function updateOnlineSongsList2(){{
       $('online-songs-list').innerHTML='<div style="text-align:center;padding:40px;"><i class="fa-solid fa-wand-magic-sparkles" style="font-size:48px;margin-bottom:16px;display:block;color:var(--accent);"></i><p style="font-size:14px;opacity:.8;margin-bottom:20px;">不知道听什么？让AI给你推荐吧~</p><button class="gbtn" onclick="aiRecommendSongs2()" style="background:linear-gradient(135deg,var(--accent),#a855f7);padding:10px 24px;font-size:14px;"><i class="fa-solid fa-sparkles"></i> AI推荐歌曲</button></div>';
     }}else{{
       $('online-songs-list').innerHTML=onlineSongs.map((s,i)=>`
-        <div class="song-item" onclick="playOnlineSong(${{i}})">
+        <div class="song-item ${{(typeof ML!=='undefined'&&S.ci>=0&&ML[S.ci]===s.url)?'active':''}}" onclick="playOnlineSong(${{i}})">
           <div class="song-info">
             <span class="song-idx">${{i+1}}</span>
             <span class="song-title">🌐 ${{s.name}} - ${{s.artist}}</span>
@@ -11914,6 +12177,7 @@ function playOnlineSong(i) {{
   // 添加到列表末尾
   ML.push(s.url);
   TL.push(s.name + ' - ' + s.artist);
+  try{{if(window.fxlRememberOnlineSong)window.fxlRememberOnlineSong(s);}}catch(e){{}}
   $('all-count').textContent = ML.length;
   // 设置当前播放列表为在线模式
   currentPlaylistTab = 'online';
@@ -11955,6 +12219,7 @@ function addOnlineToFav(i) {{
     // 先添加到列表
     ML.push(s.url);
     TL.push(s.name + ' - ' + s.artist);
+    try{{if(window.fxlRememberOnlineSong)window.fxlRememberOnlineSong(s);}}catch(e){{}}
     $('all-count').textContent = ML.length;
     idx = ML.length - 1;
   }}
@@ -12218,6 +12483,7 @@ function playOnlineAlbumSong(albumIndex, songIndex) {{
   if(idx !== -1) {{ pm(idx); return; }}
   ML.push(s.url);
   TL.push(s.name + ' - ' + s.artist);
+  try{{if(window.fxlRememberOnlineSong)window.fxlRememberOnlineSong(s);}}catch(e){{}}
   $('all-count').textContent = ML.length;
   pm(ML.length - 1);
   if(s.pic) {{

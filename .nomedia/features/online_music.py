@@ -439,11 +439,13 @@ def get_js():
     list.innerHTML = songs.map(function(s,i){
       var cover = s.pic ? '<img class="online-song-cover" loading="lazy" src="'+esc(s.pic)+'" onerror="this.style.display=\'none\'">' : '<div class="online-song-cover fxl-cover-fallback">♪</div>';
       var badge = s.badge ? '<span class="fxl-limit-badge">'+esc(s.badge)+'</span>' : '';
-      return '<div class="song-item" onclick="playOnlineSong('+i+')">'
+      var isActive = (typeof ML !== 'undefined' && S.ci >= 0 && ML[S.ci] === s.url) ? ' active' : '';
+      return '<div class="song-item'+isActive+'" onclick="playOnlineSong('+i+')">'
         + '<div class="song-info"><span class="song-idx">'+(i+1)+'</span>'+cover
         + '<span class="song-title">'+esc(s.name)+' - '+esc(s.artist)+badge+'</span></div>'
         + '<button class="song-fav" onclick="event.stopPropagation();addOnlineToFav('+i+')"><i class="fa-regular fa-heart"></i></button></div>';
     }).join('');
+    if(window.fxlSaveOnlineList) setTimeout(window.fxlSaveOnlineList, 50);
   }
   window.updateOnlineSongsList2 = renderSongList;
 
@@ -505,6 +507,7 @@ def get_js():
     window.onlineSongs = songs || [];
     if(title){ var t=$id('online-songs-title'); if(t)t.textContent=title; }
     renderSongList();
+    if(window.fxlSaveOnlineList) setTimeout(window.fxlSaveOnlineList, 80);
   }
   function loading(msg){
     var list=$id('online-songs-list');
@@ -519,7 +522,12 @@ def get_js():
       homeState.hasMore=!!d.hasMore;
       homeState.playlistOffset=d.playlistOffset||0;
       homeState.loadingMore=false;
-      applySongs(homeState.title, d.songs||[]);
+      var hasOnline = (window.onlineSongs && window.onlineSongs.length > 0);
+      if(!hasOnline){
+        applySongs(homeState.title, d.songs||[]);
+      } else {
+        renderSongList();
+      }
       renderPlaylistCards();
       var inp=$id('online-search-input');
       if(inp && !inp.value) inp.placeholder = d.loggedIn ? '搜索歌曲、歌手、专辑...（已登录网易云）' : '搜索歌曲、歌手、专辑...';
@@ -589,8 +597,8 @@ def get_js():
     try{
       Object.keys(localStorage).forEach(function(k){ if(k.indexOf('album_cache_')===0) localStorage.removeItem(k); });
     }catch(e){}
-    loading('正在加载在线音乐...');
-    window.fxlLoadOnlineHome(true);
+    if(!(window.onlineSongs && window.onlineSongs.length)) loading('正在加载在线音乐...');
+    window.fxlLoadOnlineHome(!(window.onlineSongs && window.onlineSongs.length));
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(initOnline, 900); });
   else setTimeout(initOnline, 900);
