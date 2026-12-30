@@ -371,6 +371,9 @@ def get_css():
 .online-song-item, .song-item{align-items:center;}
 .online-song-cover{width:40px;height:40px;border-radius:8px;object-fit:cover;margin-right:10px;flex:0 0 auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);}
 .online-song-cover.fxl-cover-fallback{display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:16px;}
+#online-album-content.active{display:flex!important;flex-direction:column!important;min-height:0;}
+#online-album-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 1 auto!important;min-height:120px;overflow-y:auto;align-content:start;}
+#online-album-grid .album-card{min-width:0;}
 #online-album-grid .album-cover{overflow:hidden;position:relative;background:rgba(255,255,255,.06);}
 #online-album-grid .album-cover img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;}
 #online-album-grid .album-cover .album-play-btn{pointer-events:none;}
