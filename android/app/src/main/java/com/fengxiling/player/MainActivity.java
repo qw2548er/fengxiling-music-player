@@ -48,7 +48,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.8-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.9-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.8");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.9");
 
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
@@ -453,6 +453,22 @@ public class MainActivity extends Activity {
         if (marker.isFile() && BUNDLE_VERSION.equals(readText(marker))) {
             return target;
         }
+        // 升级时保留用户数据（网易云登录 Cookie / AI Token / 数据文件）
+        File dataDir = new File(target, "data");
+        File dataBackup = new File(getFilesDir(), "player_data_preserve");
+        deleteRecursive(dataBackup);
+        boolean preservedData = false;
+        if (dataDir.isDirectory()) {
+            if (!dataDir.renameTo(dataBackup)) {
+                try {
+                    copyDir(dataDir, dataBackup);
+                    preservedData = true;
+                } catch (Exception ignored) {
+                }
+            } else {
+                preservedData = true;
+            }
+        }
         deleteRecursive(target);
         if (!target.mkdirs() && !target.isDirectory()) {
             throw new Exception("无法创建目录: " + target);
@@ -484,6 +500,17 @@ public class MainActivity extends Activity {
                 zis.closeEntry();
             }
         }
+        if (preservedData && dataBackup.isDirectory()) {
+            File newData = new File(target, "data");
+            if (newData.exists()) deleteRecursive(newData);
+            if (!dataBackup.renameTo(newData)) {
+                try {
+                    copyDir(dataBackup, newData);
+                } catch (Exception ignored) {
+                }
+                deleteRecursive(dataBackup);
+            }
+        }
         try (FileOutputStream fos = new FileOutputStream(marker)) {
             fos.write(BUNDLE_VERSION.getBytes("UTF-8"));
         }
@@ -499,6 +526,28 @@ public class MainActivity extends Activity {
             return new String(bos.toByteArray(), "UTF-8");
         } catch (Exception e) {
             return "";
+        }
+    }
+
+    private void copyDir(File src, File dst) throws Exception {
+        if (src == null || !src.exists()) return;
+        if (src.isDirectory()) {
+            if (!dst.exists() && !dst.mkdirs()) {
+                throw new Exception("无法创建目录: " + dst);
+            }
+            File[] children = src.listFiles();
+            if (children != null) {
+                for (File c : children) copyDir(c, new File(dst, c.getName()));
+            }
+        } else {
+            File parent = dst.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            try (InputStream in = new java.io.FileInputStream(src);
+                 OutputStream out = new FileOutputStream(dst)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
         }
     }
 
