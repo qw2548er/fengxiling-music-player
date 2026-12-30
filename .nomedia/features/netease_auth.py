@@ -213,6 +213,7 @@ def init(app):
     app.routes.append(('POST', '/api/netease/cookie_login', cookie_login))
     app.routes.append(('POST', '/api/netease/logout', logout))
     app.routes.append(('GET', '/api/netease/keepalive', keepalive))
+    app.routes.append(('GET', '/api/netease/lyric', lyric))
     app.routes.append(('POST', '/api/netease/keepalive', keepalive))
     # 提前创建数据目录
     try:
@@ -532,6 +533,25 @@ def logout(app=None):
         return {'ok': True, 'loggedIn': False}
     except Exception as e:
         return {'error': str(e)}
+
+
+def lyric(app=None, id=''):
+    """按网易云歌曲 ID 获取歌词（带登录 Cookie）。"""
+    sid = str(id or '').strip()
+    if not sid:
+        return {'lyric': '', 'error': '缺少歌曲 ID'}
+    try:
+        cookie = _load_cookie(app)
+        url = 'https://music.163.com/api/song/lyric?id=%s&lv=1&kv=1&tv=-1' % urllib.parse.quote(sid)
+        st, h, b = _http_get(url, cookie, timeout=10, allow_redirect=True)
+        d = _json_or_empty(b)
+        lrc = (d.get('lrc') or {}).get('lyric') or ''
+        tlyric = (d.get('tlyric') or {}).get('lyric') or ''
+        if not lrc:
+            return {'lyric': '', 'error': '暂无歌词', 'tlyric': tlyric}
+        return {'lyric': lrc, 'tlyric': tlyric}
+    except Exception as e:
+        return {'lyric': '', 'error': str(e)}
 
 
 def resolve_url(app=None, song_id=''):

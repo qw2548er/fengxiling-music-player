@@ -508,6 +508,9 @@ def get_js():
         if(g){ g.style.display='grid'; g.style.removeProperty('height'); }
         renderPlaylistCards();
         if(!(homeState.playlists||[]).length){ window.fxlLoadOnlineHome(false); }
+      }else if(tab === 'lyric'){
+        try{ if(typeof updateOnlineLyricPanel === 'function') updateOnlineLyricPanel(); }catch(e){}
+        try{ if(typeof startOnlineLyricSync === 'function') startOnlineLyricSync(); }catch(e){}
       }
     };
   }catch(e){}
