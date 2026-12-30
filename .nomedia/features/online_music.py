@@ -372,10 +372,12 @@ def get_css():
 .online-song-cover{width:40px;height:40px;border-radius:8px;object-fit:cover;margin-right:10px;flex:0 0 auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);}
 .online-song-cover.fxl-cover-fallback{display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:16px;}
 #online-album-content.active{display:flex!important;flex-direction:column!important;min-height:0;}
-#online-album-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 1 auto!important;min-height:120px;overflow-y:auto;align-content:start;}
-#online-album-grid .album-card{min-width:0;}
-#online-album-grid .album-cover{overflow:hidden;position:relative;background:rgba(255,255,255,.06);}
-#online-album-grid .album-cover img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;}
+#online-album-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto!important;gap:14px;flex:1 1 auto!important;min-height:120px;overflow-y:auto;align-content:start!important;}
+#online-album-grid .album-card{min-width:0;display:flex;flex-direction:column;overflow:visible!important;}
+#online-album-grid .album-cover{width:100%!important;height:auto!important;aspect-ratio:1/1!important;flex:none;overflow:hidden;position:relative;border-radius:12px;background:rgba(255,255,255,.06);}
+#online-album-grid .album-cover img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;}
+#online-album-grid .album-info{display:block!important;padding:8px 4px 2px!important;min-height:44px;}
+#online-album-grid .album-name{font-size:13px!important;line-height:1.35;color:var(--text);}
 #online-album-grid .album-cover .album-play-btn{pointer-events:none;}
 #online-album-grid .album-card{cursor:pointer;}
 #online-album-grid .album-desc{opacity:.55;font-size:11px;margin-top:2px;}
