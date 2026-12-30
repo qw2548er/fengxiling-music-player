@@ -581,6 +581,12 @@ def get_js():
     var body=el('fxlNetBody');if(!body)return;
     fetch('/api/netease/status').then(function(r){return r.json();}).then(function(s){
       s=s||{};
+      try{
+        if(window.__fxlWasLogged!==!!s.loggedIn){
+          window.__fxlWasLogged=!!s.loggedIn;
+          window.dispatchEvent(new Event('fxl-auth-changed'));
+        }
+      }catch(e){}
       if(s.loggedIn){
         body.innerHTML='<div style="font-size:14px">✅ 已登录：<b>'+esc(s.nickname||'网易云用户')+'</b>'
           +(s.userId?'<span style="opacity:.5;font-size:12px">（UID '+esc(s.userId)+'）</span>':'')

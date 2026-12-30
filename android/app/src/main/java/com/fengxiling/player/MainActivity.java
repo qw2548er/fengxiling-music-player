@@ -48,7 +48,7 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL = "http://127.0.0.1:8000/index.html";
-    private static final String BUNDLE_VERSION = "3.2.5-embed-1";
+    private static final String BUNDLE_VERSION = "3.2.6-embed-1";
     private static final int REQ_PERMS = 1001;
     private static final int REQ_FILE = 2001;
     private static final int REQ_ALL_FILES = 2002;
@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.5");
+        s.setUserAgentString(s.getUserAgentString() + " FengxilingApp/3.2.6");
 
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
