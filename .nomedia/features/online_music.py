@@ -423,7 +423,7 @@ def get_js():
   function $id(id){return document.getElementById(id);}
   function esc(s){var d=document.createElement('div');d.textContent=(s==null?'':String(s));return d.innerHTML;}
   function toast(msg){ if(window.fxlToast){window.fxlToast(msg);} }
-  var homeState = {title:'推荐歌曲', songs:[], playlists:[], hasMore:false, playlistOffset:0, loadingMore:false};
+  var homeState = {title:'推荐歌曲', songs:[], playlists:[], hasMore:false, playlistOffset:0, loadingMore:false, loadingHome:false, retryCount:0};
   function renderSongList(){
     var list=$id('online-songs-list');
     var cnt=$id('online-songs-count');
@@ -497,6 +497,7 @@ def get_js():
         homeState.playlists=cur;
         homeState.playlistOffset=d.nextOffset||(homeState.playlistOffset+(d.playlists||[]).length);
         homeState.hasMore=!!d.hasMore;
+        savePlaylistsCache();
       }).catch(function(e){ toast('加载更多失败：'+e.message); })
       .finally(function(){ homeState.loadingMore=false; renderPlaylistCards(); });
   }
@@ -513,15 +514,68 @@ def get_js():
     var list=$id('online-songs-list');
     if(list) list.innerHTML='<div class="fxl-online-loading"><i class="fa-solid fa-spinner fa-spin"></i> '+(msg||'加载中...')+'</div>';
   }
+  function savePlaylistsCache(){
+    try{
+      localStorage.setItem('fxl_online_playlists', JSON.stringify({
+        playlists: homeState.playlists||[],
+        hasMore: !!homeState.hasMore,
+        offset: homeState.playlistOffset||0
+      }));
+    }catch(e){}
+  }
+  function restorePlaylistsCache(){
+    try{
+      var raw=localStorage.getItem('fxl_online_playlists');
+      if(!raw) return false;
+      var d=JSON.parse(raw);
+      if(d && Array.isArray(d.playlists) && d.playlists.length){
+        homeState.playlists=d.playlists;
+        homeState.hasMore=!!d.hasMore;
+        homeState.playlistOffset=d.offset||d.playlists.length;
+        return true;
+      }
+    }catch(e){}
+    return false;
+  }
+  function showHomeError(msg){
+    try{
+      toast('在线音乐加载失败，已使用缓存/可重试');
+      var hasSongs = (window.onlineSongs && window.onlineSongs.length > 0);
+      var hasPls = (homeState.playlists && homeState.playlists.length > 0);
+      if(!hasSongs){
+        var list=$id('online-songs-list');
+        if(list) list.innerHTML='<div style="text-align:center;padding:30px;opacity:.8"><p style="font-size:14px">在线音乐加载失败</p><p style="font-size:12px;opacity:.6;margin-top:6px">'+esc(msg||'网络错误')+'</p><button class="gbtn" onclick="fxlLoadOnlineHome(true)" style="margin-top:12px">重试</button></div>';
+      }
+      if(!hasPls){
+        var grid=$id('online-album-grid');
+        if(grid) grid.innerHTML='<div style="opacity:.65;font-size:12px;padding:14px;text-align:center">专辑加载失败 <button class="gbtn" onclick="fxlLoadOnlineHome(true)" style="margin-left:6px">重试</button></div>';
+      }
+    }catch(e){}
+  }
   window.fxlLoadOnlineHome = function(showLoading){
-    if(showLoading) loading('正在加载在线音乐...');
+    if(homeState.loadingHome) return;
+    homeState.loadingHome=true;
+    var hasCachedSongs = !!(window.onlineSongs && window.onlineSongs.length);
+    var hasCachedPls = !!(homeState.playlists && homeState.playlists.length);
+    if(showLoading && !hasCachedSongs) loading('正在加载在线音乐...');
     fetch('/api/netease/home?refresh='+Date.now()).then(function(r){return r.json();}).then(function(d){
-      if(!d||!d.success){ if(showLoading && d&&d.error) toast('加载失败：'+d.error); return; }
+      homeState.loadingHome=false;
+      if(!d||!d.success){
+        if(homeState.retryCount < 1){
+          homeState.retryCount++;
+          setTimeout(function(){ window.fxlLoadOnlineHome(false); }, 2500);
+          return;
+        }
+        showHomeError((d&&d.error)||'接口返回异常');
+        return;
+      }
+      homeState.retryCount=0;
       homeState.title=d.title||'推荐歌曲';
       homeState.playlists=d.playlists||[];
       homeState.hasMore=!!d.hasMore;
       homeState.playlistOffset=d.playlistOffset||0;
       homeState.loadingMore=false;
+      savePlaylistsCache();
       var hasOnline = (window.onlineSongs && window.onlineSongs.length > 0);
       if(!hasOnline){
         applySongs(homeState.title, d.songs||[]);
@@ -531,7 +585,15 @@ def get_js():
       renderPlaylistCards();
       var inp=$id('online-search-input');
       if(inp && !inp.value) inp.placeholder = d.loggedIn ? '搜索歌曲、歌手、专辑...（已登录网易云）' : '搜索歌曲、歌手、专辑...';
-    }).catch(function(e){ if(showLoading) toast('加载失败：'+e.message); });
+    }).catch(function(e){
+      homeState.loadingHome=false;
+      if(homeState.retryCount < 1){
+        homeState.retryCount++;
+        setTimeout(function(){ window.fxlLoadOnlineHome(false); }, 2500);
+        return;
+      }
+      showHomeError(e && e.message ? e.message : '网络异常');
+    });
   };
   window.fxlOnlineNextBatch = function(){
     loading('换一批中...');
@@ -597,8 +659,12 @@ def get_js():
     try{
       Object.keys(localStorage).forEach(function(k){ if(k.indexOf('album_cache_')===0) localStorage.removeItem(k); });
     }catch(e){}
-    if(!(window.onlineSongs && window.onlineSongs.length)) loading('正在加载在线音乐...');
-    window.fxlLoadOnlineHome(!(window.onlineSongs && window.onlineSongs.length));
+    restorePlaylistsCache();
+    renderPlaylistCards();
+    if(window.onlineSongs && window.onlineSongs.length) renderSongList();
+    var needLoading = !((window.onlineSongs && window.onlineSongs.length) || (homeState.playlists && homeState.playlists.length));
+    if(needLoading) loading('正在加载在线音乐...');
+    window.fxlLoadOnlineHome(false);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(initOnline, 900); });
   else setTimeout(initOnline, 900);
